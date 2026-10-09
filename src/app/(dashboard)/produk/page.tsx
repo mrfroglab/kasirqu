@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
-import { Plus, Search, Edit, Trash2, AlertTriangle, Package, Tags, FileDown, X, Image, Upload, Loader2, Trash, X as XIcon, ChevronDown, Check } from "lucide-react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { Plus, Search, Edit, Trash2, AlertTriangle, Package, Tags, FileDown, FileUp, X, Image, Upload, Loader2, Trash, X as XIcon, ChevronDown, Check } from "lucide-react";
 import { formatRupiah, cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -89,6 +89,53 @@ export default function ProductsPage() {
   const [newCategoryName, setNewCategoryName] = useState("");
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [deleteCategoryId, setDeleteCategoryId] = useState<string | null>(null);
+
+  // CSV Import state
+  const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
+  const [csvFile, setCsvFile] = useState<File | null>(null);
+  const [isImporting, setIsImporting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleDownloadTemplate = () => {
+    window.open("/api/products/template", "_blank");
+  };
+
+  const handleImportCsv = async () => {
+    if (!csvFile) {
+      toast.error("Pilih file CSV terlebih dahulu");
+      return;
+    }
+
+    setIsImporting(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", csvFile);
+
+      const res = await fetch("/api/products/import", {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Gagal mengimpor produk");
+      }
+
+      toast.success(`Berhasil mengimpor ${data.importedCount} produk`);
+      if (data.failedCount > 0) {
+        toast.warning(`${data.failedCount} baris gagal/dilewati`);
+      }
+
+      setIsImportDialogOpen(false);
+      setCsvFile(null);
+      fetchProducts();
+      fetchCategories();
+    } catch (err: any) {
+      toast.error(err.message || "Gagal mengimpor file CSV");
+    } finally {
+      setIsImporting(false);
+    }
+  };
 
   const form = useForm<ProductForm>({
     resolver: zodResolver(productSchema) as any,
@@ -307,6 +354,95 @@ export default function ProductsPage() {
             <FileDown className="h-4.5 w-4.5 stroke-[2.5px]" />
             Export Excel
           </button>
+
+          {/* Import CSV Dialog */}
+          <Dialog open={isImportDialogOpen} onOpenChange={(open) => {
+            setIsImportDialogOpen(open);
+            if (!open) setCsvFile(null);
+          }}>
+            <DialogTrigger asChild>
+              <button className="flex items-center gap-2 px-4 py-2.5 border-2 border-black bg-white text-black font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-zinc-100 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer">
+                <FileUp className="h-4.5 w-4.5 stroke-[2.5px]" />
+                Import CSV
+              </button>
+            </DialogTrigger>
+            <DialogContent className="border-[3px] border-black bg-white shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] rounded-none text-black max-w-md">
+              <DialogHeader>
+                <DialogTitle className="font-black text-base uppercase tracking-wider text-black">
+                  IMPORT PRODUK DARI CSV
+                </DialogTitle>
+              </DialogHeader>
+              <div className="space-y-4 pt-2">
+                <div className="p-3 border-2 border-dashed border-black bg-zinc-50 flex items-center justify-between gap-3">
+                  <div className="text-xs">
+                    <p className="font-black uppercase text-black">Belum punya format?</p>
+                    <p className="text-zinc-500 font-bold text-[11px] mt-0.5">Download template CSV standar toko.</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleDownloadTemplate}
+                    className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 border-2 border-black bg-[#FFD400] text-black font-black uppercase text-[10px] rounded-none shadow-[1.5px_1.5px_0px_0px_rgba(0,0,0,1)] hover:bg-[#ffe140] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+                  >
+                    <FileDown className="h-3.5 w-3.5 stroke-[2.5px]" />
+                    Format Template
+                  </button>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-xs font-black uppercase text-black block">Pilih File CSV</label>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".csv,text/csv"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) setCsvFile(file);
+                    }}
+                    className="w-full text-xs font-bold file:mr-3 file:py-2 file:px-3 file:border-2 file:border-black file:bg-[#1E3FCF] file:text-white file:font-black file:uppercase file:text-xs file:rounded-none file:shadow-[1.5px_1.5px_0px_0px_rgba(0,0,0,1)] file:cursor-pointer cursor-pointer border-2 border-black p-2 bg-white"
+                  />
+                  {csvFile && (
+                    <p className="text-[11px] font-mono font-bold text-zinc-600 mt-1">
+                      File terpilih: <span className="text-black">{csvFile.name}</span> ({(csvFile.size / 1024).toFixed(1)} KB)
+                    </p>
+                  )}
+                </div>
+
+                <div className="p-2.5 bg-blue-50 border border-blue-200 text-[11px] font-bold text-blue-900 space-y-1">
+                  <p className="font-black uppercase">Petunjuk Kolom:</p>
+                  <p>• Header: nama, kategori, satuan, harga_beli, harga_jual, stok, min_stok</p>
+                  <p>• Kategori baru yang belum terdaftar otomatis dibuatkan</p>
+                </div>
+              </div>
+              <DialogFooter className="gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsImportDialogOpen(false)}
+                  disabled={isImporting}
+                  className="flex-1 py-2 border-2 border-black bg-white text-black font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-zinc-100 active:translate-y-[1px] active:shadow-none transition-all cursor-pointer disabled:opacity-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={handleImportCsv}
+                  disabled={!csvFile || isImporting}
+                  className="flex-1 flex items-center justify-center gap-2 py-2 border-2 border-black bg-[#22C55E] text-white font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-green-600 active:translate-y-[1px] active:shadow-none transition-all cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+                >
+                  {isImporting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Mengimpor...
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="h-4 w-4 stroke-[2.5px]" />
+                      Mulai Import
+                    </>
+                  )}
+                </button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
           
           <Dialog open={isCategoryDialogOpen} onOpenChange={setIsCategoryDialogOpen}>
             <DialogTrigger asChild>
