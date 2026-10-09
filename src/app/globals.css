@@ -17,3 +17,34 @@ body {
   color: var(--foreground);
   font-family: var(--font-inter), sans-serif;
 }
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #thermal-receipt,
+  #thermal-receipt * {
+    visibility: visible;
+  }
+  #thermal-receipt {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 58mm;
+    max-width: 80mm;
+    margin: 0;
+    padding: 2mm;
+    color: #000000 !important;
+    background: #ffffff !important;
+    font-size: 11px !important;
+    line-height: 1.25 !important;
+  }
+  #thermal-receipt .receipt-items-scroll {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  @page {
+    size: auto;
+    margin: 0;
+  }
+}

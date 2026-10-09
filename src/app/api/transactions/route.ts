@@ -66,23 +66,21 @@ export async function POST(request: Request) {
           throw new Error(`Produk ${item.productId} tidak ditemukan`);
         }
 
-        // product fields: sellPrice, buyPrice per baseUnit; stock in baseUnit; unitsPerSale
-        const unitsPerSale = Number(product.unitsPerSale);
-        const qtyBase = Number(item.quantity) * unitsPerSale; // convert to base unit
+        const unitsPerSale = Number(product.unitsPerSale) || 1;
+        const qtyBase = Number(item.quantity) * unitsPerSale;
         const currentStock = Number(product.stock);
         if (currentStock < qtyBase) {
-          throw new Error(`Stok ${product.name} tidak cukup (tersedia: ${currentStock / unitsPerSale} ${product.unit})`);
+          throw new Error(`Stok ${product.name} tidak cukup (tersedia: ${currentStock} ${product.unit})`);
         }
 
-        const pricePerBase = Number(product.sellPrice); // per baseUnit
-        const pricePerSale = pricePerBase * unitsPerSale; // per saleUnit (what user sees)
+        const pricePerSale = Number(product.sellPrice) * (unitsPerSale > 1 ? unitsPerSale : 1);
         const itemSubtotal = pricePerSale * Number(item.quantity) - Number(item.discount);
         subtotal += itemSubtotal;
 
         itemsData.push({
           productId: item.productId,
-          quantity: Number(item.quantity), // keep in saleUnit for display/storage
-          priceAtSale: pricePerSale, // per saleUnit
+          quantity: Number(item.quantity),
+          priceAtSale: pricePerSale,
           discount: Number(item.discount),
           subtotal: itemSubtotal,
         });

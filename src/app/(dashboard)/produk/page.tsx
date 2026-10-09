@@ -496,6 +496,7 @@ export default function ProductsPage() {
                     <input
                       type="number"
                       min="0"
+                      step="any"
                       placeholder="0"
                       {...form.register("buyPrice")}
                       className="w-full p-2.5 border-2 border-black bg-white text-black font-mono font-bold focus:outline-none focus:bg-zinc-50 rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-xs"
@@ -511,6 +512,7 @@ export default function ProductsPage() {
                     <input
                       type="number"
                       min="0"
+                      step="any"
                       placeholder="0"
                       {...form.register("sellPrice")}
                       className="w-full p-2.5 border-2 border-black bg-white text-black font-mono font-bold focus:outline-none focus:bg-zinc-50 rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-xs"

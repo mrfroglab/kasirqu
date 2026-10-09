@@ -96,6 +96,7 @@ export default function KasirPage() {
   const [isReceiptOpen, setIsReceiptOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [transaction, setTransaction] = useState<TransactionResult | null>(null);
+  const [receiptItems, setReceiptItems] = useState<CartItem[]>([]);
   const [paidAmount, setPaidAmount] = useState("");
   const [discount, setDiscount] = useState("");
   const [customerName, setCustomerName] = useState("");
@@ -269,6 +270,7 @@ export default function KasirPage() {
       if (!res.ok) throw new Error((await res.json()).error || "Gagal");
       const data = await res.json();
       setTransaction(data);
+      setReceiptItems([...cart]);
       setIsPaymentOpen(false);
       setIsReceiptOpen(true);
       setCart([]);
@@ -748,7 +750,7 @@ export default function KasirPage() {
           </DialogHeader>
           
           {transaction && (
-            <div className="space-y-4 text-xs font-mono">
+            <div id="thermal-receipt" className="space-y-4 text-xs font-mono printable-receipt">
               <div className="text-center space-y-1">
                 <p className="font-black text-sm uppercase">TOKO SIDOMORO</p>
                 <p className="text-zinc-600">{transaction.invoiceNumber}</p>
@@ -757,16 +759,15 @@ export default function KasirPage() {
 
               <div className="border-t border-dashed border-black/30 my-2" />
 
-              <div className="space-y-1.5 max-h-[150px] overflow-y-auto pr-1">
-                {cart.length > 0 ? (
-                  cart.map((item, i) => (
+              <div className="space-y-1.5 max-h-[150px] overflow-y-auto pr-1 receipt-items-scroll">
+                {(receiptItems.length > 0 ? receiptItems : cart).length > 0 ? (
+                  (receiptItems.length > 0 ? receiptItems : cart).map((item, i) => (
                     <div key={i} className="flex justify-between items-start gap-2">
                       <span className="flex-1 text-black font-bold uppercase text-[11px]">{item.name} x{item.quantity}</span>
                       <span className="font-black font-mono">{formatRupiah(item.sellPrice * item.quantity)}</span>
                     </div>
                   ))
                 ) : (
-                  // if printing from previous success state
                   <p className="text-zinc-400 text-center py-2">Item terlampir</p>
                 )}
               </div>

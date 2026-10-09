@@ -11,10 +11,10 @@ export const productSchema = z.object({
   categoryId: z.string().min(1, "Kategori wajib dipilih"),
   unit: z.string().min(1, "Satuan wajib diisi"), // sale unit
   baseUnit: z.string().optional().nullable(),
-  unitsPerSale: z.coerce.number().int().min(1, "Faktor konversi wajib ≥ 1").default(1),
-  buyPrice: z.coerce.number().min(0, "Harga beli tidak boleh negatif"), // per sale unit
-  sellPrice: z.coerce.number().min(0, "Harga jual tidak boleh negatif"), // per sale unit
-  stock: z.coerce.number().min(0, "Stok tidak boleh negatif").default(0), // in sale unit
+  unitsPerSale: z.coerce.number().min(1).default(1),
+  buyPrice: z.coerce.number().min(0, "Harga beli tidak boleh negatif"),
+  sellPrice: z.coerce.number().min(0, "Harga jual tidak boleh negatif"),
+  stock: z.coerce.number().min(0, "Stok tidak boleh negatif").default(0),
   minStock: z.coerce.number().min(0, "Min stok tidak boleh negatif").default(5),
   imageUrl: z.string().optional().nullable(),
 });

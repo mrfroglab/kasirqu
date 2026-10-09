@@ -56,34 +56,24 @@ export async function POST(request: Request) {
     const {
       name,
       categoryId,
-      unit: saleUnit,
-      baseUnit,
-      unitsPerSale = 1,
-      buyPrice, // per saleUnit
-      sellPrice, // per saleUnit
-      stock, // in saleUnit
+      unit,
+      buyPrice,
+      sellPrice,
+      stock,
       minStock,
       imageUrl,
     } = validated;
-
-    const actualBaseUnit = baseUnit || saleUnit;
-    const actualUnitsPerSale = Number(unitsPerSale) || 1;
-
-    // Convert to base unit (the unit we store for stock/price)
-    const stockBase = Number(stock) * actualUnitsPerSale;
-    const buyPriceBase = Number(buyPrice) / actualUnitsPerSale; // per baseUnit
-    const sellPriceBase = Number(sellPrice) / actualUnitsPerSale; // per baseUnit
 
     const product = await db.product.create({
       data: {
         name,
         categoryId,
-        unit: saleUnit, // keep sale unit for display
-        baseUnit: actualBaseUnit,
-        unitsPerSale: actualUnitsPerSale,
-        buyPrice: buyPriceBase,
-        sellPrice: sellPriceBase,
-        stock: stockBase,
+        unit,
+        baseUnit: unit,
+        unitsPerSale: 1,
+        buyPrice: Number(buyPrice),
+        sellPrice: Number(sellPrice),
+        stock: Number(stock),
         minStock: Number(minStock),
         imageUrl,
       },
