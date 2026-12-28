@@ -1,7 +1,10 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { Plus, Search, Edit, Trash2, AlertTriangle, Package, Tags, FileDown, FileUp, X, Image, Upload, Loader2, Trash, X as XIcon, ChevronDown, Check } from "lucide-react";
+import { Plus, Search, Edit, Trash2, AlertTriangle, Package, Tags, FileDown, FileUp, X, Image, Upload, Loader2, Trash, X as XIcon, ChevronDown, Check, ScanBarcode, Camera } from "lucide-react";
+import { WebcamScannerModal } from "@/components/scanner/WebcamScannerModal";
+import { useHardwareScanner } from "@/hooks/useHardwareScanner";
+import { playScanSuccessBeep } from "@/lib/scanner/beep";
 import { formatRupiah, cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -28,6 +31,7 @@ const UNIT_STEP: Record<string, number> = {
 
 const productSchema = z.object({
   name: z.string().min(1, "Nama produk wajib diisi"),
+  barcode: z.string().trim().optional().nullable(),
   categoryId: z.string().min(1, "Kategori wajib dipilih"),
   unit: z.string().min(1, "Satuan wajib diisi"),
   buyPrice: z.coerce.number().min(0, "Harga beli tidak boleh negatif"),
@@ -42,6 +46,7 @@ type ProductForm = z.infer<typeof productSchema>;
 interface Product {
   id: string;
   name: string;
+  barcode?: string | null;
   unit: string;
   buyPrice: number;
   sellPrice: number;
@@ -82,6 +87,7 @@ export default function ProductsPage() {
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isBarcodeScannerOpen, setIsBarcodeScannerOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -141,6 +147,7 @@ export default function ProductsPage() {
     resolver: zodResolver(productSchema) as any,
     defaultValues: {
       name: "",
+      barcode: "",
       categoryId: "",
       unit: "pcs",
       buyPrice: 0,
@@ -150,6 +157,15 @@ export default function ProductsPage() {
       imageUrl: "",
     },
 });
+
+  useHardwareScanner({
+    enabled: isDialogOpen && !isBarcodeScannerOpen,
+    onScan: (code) => {
+      form.setValue("barcode", code, { shouldDirty: true });
+      playScanSuccessBeep();
+      toast.success(`Barcode terbaca: ${code}`);
+    },
+  });
   // Watch current unit for dynamic step
   const watchedUnit = form.watch("unit");
   const step = useMemo(() => (watchedUnit === "kg" ? 0.5 : 1), [watchedUnit]);
@@ -243,15 +259,18 @@ export default function ProductsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      if (!res.ok) throw new Error("Gagal menyimpan");
+      if (!res.ok) {
+        const err = await res.json().catch(() => null);
+        throw new Error(err?.error || "Gagal menyimpan");
+      }
       toast.success(editingProduct ? "Produk diperbarui" : "Produk ditambahkan");
       setIsDialogOpen(false);
       setEditingProduct(null);
       setImagePreview(null);
-      form.reset({ name: "", categoryId: "", unit: "pcs", buyPrice: 0, sellPrice: 0, stock: 0, minStock: 5, imageUrl: "" });
+      form.reset({ name: "", barcode: "", categoryId: "", unit: "pcs", buyPrice: 0, sellPrice: 0, stock: 0, minStock: 5, imageUrl: "" });
       fetchProducts();
-    } catch (error) {
-      toast.error(editingProduct ? "Gagal memperbarui produk" : "Gagal menambah produk");
+    } catch (error: any) {
+      toast.error(error?.message || (editingProduct ? "Gagal memperbarui produk" : "Gagal menambah produk"));
     } finally {
       setIsSubmitting(false);
     }
@@ -260,6 +279,7 @@ export default function ProductsPage() {
   const handleEdit = (product: Product) => {
     setEditingProduct(product);
     form.setValue("name", product.name);
+    form.setValue("barcode", product.barcode || "");
     form.setValue("categoryId", product.category.id);
     form.setValue("unit", product.unit);
     form.setValue("buyPrice", product.buyPrice);
@@ -527,7 +547,7 @@ export default function ProductsPage() {
               setEditingProduct(null);
               setImagePreview(null);
               setUploadError(null);
-              form.reset({ name: "", categoryId: "", unit: "pcs", buyPrice: 0, sellPrice: 0, stock: 0, minStock: 5, imageUrl: "" });
+              form.reset({ name: "", barcode: "", categoryId: "", unit: "pcs", buyPrice: 0, sellPrice: 0, stock: 0, minStock: 5, imageUrl: "" });
             }
           }}>
             <DialogTrigger asChild>
@@ -554,6 +574,26 @@ export default function ProductsPage() {
                   {form.formState.errors.name && (
                     <p className="text-[10px] font-black uppercase text-red-600 mt-1">{form.formState.errors.name.message as string}</p>
                   )}
+                </div>
+
+                {/* Barcode / SKU */}
+                <div className="space-y-1">
+                  <label className="text-xs font-black uppercase text-black block">Barcode / SKU (Opsional)</label>
+                  <div className="flex gap-2">
+                    <input
+                      {...form.register("barcode")}
+                      placeholder="Scan atau ketik kode barcode..."
+                      className="flex-1 p-2.5 border-2 border-black bg-white text-black font-mono font-bold focus:outline-none focus:bg-zinc-50 rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setIsBarcodeScannerOpen(true)}
+                      className="shrink-0 flex items-center gap-1.5 px-3 py-2 border-2 border-black bg-[#FFD400] text-black font-black uppercase text-[10px] rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-[#ffe140] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+                    >
+                      <Camera className="h-4 w-4 stroke-[2.5px]" />
+                      Scan Webcam
+                    </button>
+                  </div>
                 </div>
 
                 {/* Category Selection */}
@@ -790,7 +830,7 @@ export default function ProductsPage() {
             <div className="relative w-full sm:w-60">
               <Search className="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-black stroke-[2.5px]" />
               <input
-                placeholder="Cari produk..."
+                placeholder="Cari nama / barcode..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="h-10 w-full pl-9 pr-3 border-2 border-black bg-white font-bold text-black focus:outline-none focus:bg-zinc-50 rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-xs"
@@ -860,9 +900,17 @@ export default function ProductsPage() {
                           )}
                           <div>
                             <p className="font-black text-xs uppercase text-black line-clamp-1">{product.name}</p>
-                            <span className="inline-block mt-0.5 px-2 py-0.5 border border-black bg-zinc-100 text-zinc-700 font-bold text-[9px] uppercase">
-                              {product.category.name}
-                            </span>
+                            <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                              <span className="inline-block px-2 py-0.5 border border-black bg-zinc-100 text-zinc-700 font-bold text-[9px] uppercase">
+                                {product.category.name}
+                              </span>
+                              {product.barcode && (
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 border border-black bg-[#FFD400]/40 text-black font-mono font-bold text-[9px]">
+                                  <ScanBarcode className="h-2.5 w-2.5" />
+                                  {product.barcode}
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </div>
                         {isLow ? (
@@ -942,7 +990,15 @@ export default function ProductsPage() {
                                 className="w-8 h-8 object-cover border border-black rounded-none shrink-0"
                               />
                             )}
-                            <span className="truncate">{product.name}</span>
+                            <div className="min-w-0">
+                              <span className="block truncate">{product.name}</span>
+                              {product.barcode && (
+                                <span className="inline-flex items-center gap-1 mt-0.5 px-1.5 py-0.5 border border-black/30 bg-zinc-100 text-zinc-700 font-mono font-bold text-[9px] normal-case">
+                                  <ScanBarcode className="h-2.5 w-2.5" />
+                                  {product.barcode}
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </td>
                         <td className="p-3 text-xs font-bold uppercase text-zinc-600 border-r border-black/10">{product.category.name}</td>
@@ -1035,6 +1091,18 @@ export default function ProductsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Webcam Barcode Scanner Modal (single mode for Product form) */}
+      <WebcamScannerModal
+        open={isBarcodeScannerOpen}
+        onOpenChange={setIsBarcodeScannerOpen}
+        mode="single"
+        title="Scan Barcode Produk"
+        onScan={(code) => {
+          form.setValue("barcode", code, { shouldDirty: true });
+          toast.success(`Barcode terisi: ${code}`);
+        }}
+      />
     </div>
   );
 }

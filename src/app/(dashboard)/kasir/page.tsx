@@ -17,16 +17,23 @@ import {
   ShoppingBag,
   Box,
   Activity,
+  Camera,
+  Smartphone,
+  ScanBarcode,
 } from "lucide-react";
 import { formatRupiah } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { useHardwareScanner } from "@/hooks/useHardwareScanner";
+import { WebcamScannerModal } from "@/components/scanner/WebcamScannerModal";
+import { MobileScannerModal } from "@/components/scanner/MobileScannerModal";
+import { playScanSuccessBeep, playScanErrorBeep } from "@/lib/scanner/beep";
 
 interface Product {
   id: string;
   name: string;
+  barcode?: string | null;
   unit: string;
   sellPrice: number;
   stock: number;
@@ -34,6 +41,26 @@ interface Product {
   category: { name: string };
   imageUrl?: string | null;
 }
+
+interface StoreSettings {
+  storeName: string;
+  storeAddress?: string | null;
+  storePhone?: string | null;
+  receiptFooter?: string | null;
+  printerMode: string;
+  printerPaperWidth: number;
+  autoPrintReceipt: boolean;
+}
+
+const DEFAULT_SETTINGS: StoreSettings = {
+  storeName: "KasirQu",
+  storeAddress: null,
+  storePhone: null,
+  receiptFooter: "Terima kasih telah berbelanja",
+  printerMode: "browser",
+  printerPaperWidth: 58,
+  autoPrintReceipt: false,
+};
 
 interface CartItem {
   productId: string;
@@ -103,7 +130,16 @@ export default function KasirPage() {
   const [createDebt, setCreateDebt] = useState(false);
   const [loading, setLoading] = useState(true);
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
+  const [settings, setSettings] = useState<StoreSettings>(DEFAULT_SETTINGS);
+  const [isWebcamOpen, setIsWebcamOpen] = useState(false);
+  const [isMobileModalOpen, setIsMobileModalOpen] = useState(false);
+  const [scannerSessionId, setScannerSessionId] = useState<string | null>(null);
+  const [mobileConnected, setMobileConnected] = useState(false);
+  const [lastScannedLabel, setLastScannedLabel] = useState<string | null>(null);
+  const [isPrinting, setIsPrinting] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
+  const productsRef = useRef<Product[]>([]);
+  productsRef.current = products;
 
   // Pagination states
   const [currentPage, setCurrentPage] = useState(1);
@@ -113,13 +149,118 @@ export default function KasirPage() {
     Promise.all([
       fetch("/api/products?limit=500").then((r) => r.json()),
       fetch("/api/categories").then((r) => r.json()),
+      fetch("/api/settings")
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
     ])
-      .then(([productsData, categoriesData]) => {
+      .then(([productsData, categoriesData, settingsData]) => {
         setProducts(productsData.products || []);
         setCategories(categoriesData.categories || categoriesData || []);
+        if (settingsData && typeof settingsData === "object") {
+          setSettings({
+            storeName: settingsData.storeName || DEFAULT_SETTINGS.storeName,
+            storeAddress: settingsData.storeAddress ?? null,
+            storePhone: settingsData.storePhone ?? null,
+            receiptFooter: settingsData.receiptFooter || DEFAULT_SETTINGS.receiptFooter,
+            printerMode: settingsData.printerMode || "browser",
+            printerPaperWidth: Number(settingsData.printerPaperWidth) === 80 ? 80 : 58,
+            autoPrintReceipt: Boolean(settingsData.autoPrintReceipt),
+          });
+        }
       })
       .finally(() => setLoading(false));
   }, []);
+
+  const syncScannerSession = useCallback(async () => {
+    try {
+      const res = await fetch("/api/scanner/session", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.sessionId) {
+        setScannerSessionId((prev) => (prev === data.sessionId ? prev : data.sessionId));
+      }
+      if (data?.status && typeof data.status.mobileConnected === "boolean") {
+        setMobileConnected(data.status.mobileConnected);
+      }
+    } catch {
+      // Ignore transient network errors
+    }
+  }, []);
+
+  useEffect(() => {
+    void syncScannerSession();
+    const interval = setInterval(() => {
+      void syncScannerSession();
+    }, 10000);
+    return () => clearInterval(interval);
+  }, [syncScannerSession]);
+
+  useEffect(() => {
+    if (!isMobileModalOpen) {
+      void syncScannerSession();
+    }
+  }, [isMobileModalOpen, syncScannerSession]);
+
+  const handlePrint = useCallback(
+    async (tx?: TransactionResult, items?: CartItem[]) => {
+      const targetTx = tx ?? transaction;
+      const targetItems = items ?? (receiptItems.length > 0 ? receiptItems : cart);
+
+      if (settings.printerMode === "cups" || settings.printerMode === "network") {
+        if (!targetTx) {
+          toast.error("Belum ada transaksi selesai untuk dicetak");
+          return;
+        }
+        setIsPrinting(true);
+        try {
+          const res = await fetch("/api/printer/print", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              transactionId: targetTx.id,
+              receipt: {
+                invoiceNumber: targetTx.invoiceNumber,
+                createdAt: targetTx.createdAt,
+                items: targetItems.map((item) => ({
+                  name: item.name,
+                  quantity: item.quantity,
+                  priceAtSale: item.sellPrice,
+                  discount: item.discount,
+                  subtotal: item.subtotal,
+                  unit: item.unit,
+                })),
+                subtotal: targetTx.subtotal,
+                discount: targetTx.discount,
+                total: targetTx.total,
+                paidAmount: targetTx.paidAmount,
+                changeAmount: targetTx.changeAmount,
+              },
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            throw new Error(data.error || "Gagal mencetak ke printer thermal");
+          }
+          if (data.useBrowserPrint) {
+            window.print();
+          } else {
+            toast.success("Struk berhasil dicetak ke printer thermal");
+          }
+        } catch (err) {
+          const message =
+            err instanceof Error ? err.message : "Gagal mencetak ke printer thermal";
+          toast.error(`${message}. Membuka dialog cetak browser...`);
+          window.print();
+        } finally {
+          setIsPrinting(false);
+        }
+        return;
+      }
+
+      window.print();
+    },
+    [transaction, receiptItems, cart, settings.printerMode]
+  );
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -141,7 +282,7 @@ export default function KasirPage() {
       }
       if (e.key === "F7") {
         e.preventDefault();
-        if (transaction) handlePrint();
+        if (transaction) void handlePrint();
         else toast.error("Belum ada transaksi selesai untuk dicetak");
       }
       if (e.key === "F6") {
@@ -151,14 +292,18 @@ export default function KasirPage() {
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [cart, transaction]);
+  }, [cart, transaction, handlePrint]);
 
   useEffect(() => {
     setCurrentPage(1);
   }, [search, categoryFilter]);
 
   const filteredProducts = products.filter((p) => {
-    const matchSearch = p.name.toLowerCase().includes(search.toLowerCase());
+    const query = search.trim().toLowerCase();
+    const matchSearch =
+      !query ||
+      p.name.toLowerCase().includes(query) ||
+      Boolean(p.barcode && p.barcode.toLowerCase().includes(query));
     const matchCategory = categoryFilter === "all" || p.category.name === categoryFilter;
     return matchSearch && matchCategory;
   });
@@ -204,6 +349,98 @@ export default function KasirPage() {
       ];
     });
   }, []);
+
+  const handleBarcodeScanned = useCallback(
+    async (rawBarcode: string, source: "usb" | "webcam" | "mobile") => {
+      const code = rawBarcode.trim();
+      if (!code) return;
+
+      let matched: Product | undefined = productsRef.current.find(
+        (p) => p.barcode?.trim() === code
+      );
+
+      if (!matched) {
+        try {
+          const res = await fetch(`/api/products?barcode=${encodeURIComponent(code)}`);
+          if (res.ok) {
+            const data = await res.json();
+            if (data?.product) {
+              matched = data.product as Product;
+              setProducts((prev) =>
+                prev.some((p) => p.id === matched!.id) ? prev : [...prev, matched!]
+              );
+            }
+          }
+        } catch {
+          // Fallback to not-found state below
+        }
+      }
+
+      if (matched) {
+        addToCart(matched);
+        if (source !== "webcam") {
+          playScanSuccessBeep();
+        }
+        const label = `✓ ${matched.name} (${formatRupiah(matched.sellPrice)})`;
+        setLastScannedLabel(label);
+        toast.success(label);
+      } else {
+        playScanErrorBeep();
+        setLastScannedLabel(`✗ Barcode ${code} tidak ditemukan`);
+        toast.error(`Barcode ${code} belum terdaftar di Produk`);
+      }
+    },
+    [addToCart]
+  );
+
+  // USB / Bluetooth HID keyboard-wedge barcode scanner (always ready)
+  useHardwareScanner({
+    onScan: (code) => {
+      void handleBarcodeScanned(code, "usb");
+    },
+    enabled: !isPaymentOpen,
+  });
+
+  // Real-time HP Samsung SSE listener
+  useEffect(() => {
+    if (!scannerSessionId) return;
+
+    const es = new EventSource(
+      `/api/scanner/stream?session=${encodeURIComponent(scannerSessionId)}`
+    );
+
+    const onConnected = (event: MessageEvent) => {
+      try {
+        const payload = JSON.parse(event.data);
+        if (typeof payload?.mobileConnected === "boolean") {
+          setMobileConnected(payload.mobileConnected);
+        }
+      } catch {
+        // Ignore parse error
+      }
+    };
+
+    const onScan = (event: MessageEvent) => {
+      try {
+        const payload = JSON.parse(event.data);
+        setMobileConnected(true);
+        if (payload?.barcode) {
+          void handleBarcodeScanned(String(payload.barcode), "mobile");
+        }
+      } catch {
+        // Ignore parse error
+      }
+    };
+
+    es.addEventListener("connected", onConnected as EventListener);
+    es.addEventListener("scan", onScan as EventListener);
+
+    return () => {
+      es.removeEventListener("connected", onConnected as EventListener);
+      es.removeEventListener("scan", onScan as EventListener);
+      es.close();
+    };
+  }, [scannerSessionId, handleBarcodeScanned]);
 
   const updateQuantity = (productId: string, newQty: number) => {
     if (newQty <= 0) {
@@ -269,8 +506,9 @@ export default function KasirPage() {
       });
       if (!res.ok) throw new Error((await res.json()).error || "Gagal");
       const data = await res.json();
+      const soldItems = [...cart];
       setTransaction(data);
-      setReceiptItems([...cart]);
+      setReceiptItems(soldItems);
       setIsPaymentOpen(false);
       setIsReceiptOpen(true);
       setCart([]);
@@ -278,21 +516,21 @@ export default function KasirPage() {
       setDiscount("");
       setCustomerName("");
       setCreateDebt(false);
-      
+
       // Refresh products to get updated stock
       const productsRes = await fetch("/api/products?limit=500");
       const productsData = await productsRes.json();
       setProducts(productsData.products || []);
       toast.success(`Transaksi ${data.invoiceNumber} berhasil`);
+
+      if (settings.autoPrintReceipt) {
+        void handlePrint(data, soldItems);
+      }
     } catch (err: any) {
       toast.error(err.message || "Transaksi gagal");
     } finally {
       setIsSubmitting(false);
     }
-  };
-
-  const handlePrint = () => {
-    window.print();
   };
 
   if (loading) {
@@ -310,18 +548,65 @@ export default function KasirPage() {
       {/* Left: Product Grid & Controls */}
       <div className="flex-1 flex flex-col gap-4 min-w-0">
         
-        {/* Top bar: Search */}
-        <div className="relative w-full">
-          <Search className="pointer-events-none absolute left-3 top-1/2 z-10 h-5 w-5 -translate-y-1/2 text-black stroke-[2.5px]" />
-          <input
-            ref={searchRef}
-            type="text"
-            placeholder="Cari produk... (Ctrl+K)"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-10 pr-4 py-3 border-[3px] border-black bg-white font-bold text-black placeholder-zinc-500 focus:outline-none focus:bg-zinc-50 rounded-none shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] text-sm"
-            autoFocus
-          />
+        {/* Top bar: Search & Scanner Toolbar */}
+        <div className="flex flex-col sm:flex-row gap-2.5 w-full">
+          <div className="relative flex-1 min-w-0">
+            <Search className="pointer-events-none absolute left-3 top-1/2 z-10 h-5 w-5 -translate-y-1/2 text-black stroke-[2.5px]" />
+            <input
+              ref={searchRef}
+              type="text"
+              placeholder="Cari produk / barcode... (Ctrl+K)"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full pl-10 pr-4 py-3 border-[3px] border-black bg-white font-bold text-black placeholder-zinc-500 focus:outline-none focus:bg-zinc-50 rounded-none shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] text-sm"
+              autoFocus
+            />
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setIsWebcamOpen(true)}
+              className="flex items-center gap-1.5 px-3.5 py-3 border-[3px] border-black bg-[#FFD400] text-black font-black uppercase text-[11px] tracking-wider rounded-none shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[-1px] hover:translate-y-[-1px] hover:shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer whitespace-nowrap"
+              title="Buka kamera webcam untuk scan barcode"
+            >
+              <Camera className="h-4 w-4 stroke-[2.5px]" />
+              <span>Scan Webcam</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsMobileModalOpen(true)}
+              className="relative flex items-center gap-1.5 px-3.5 py-3 border-[3px] border-black bg-[#1E3FCF] text-white font-black uppercase text-[11px] tracking-wider rounded-none shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[-1px] hover:translate-y-[-1px] hover:shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer whitespace-nowrap"
+              title={mobileConnected ? "HP Samsung terhubung" : "Hubungkan HP Samsung sebagai scanner"}
+            >
+              <Smartphone className="h-4 w-4 stroke-[2.5px]" />
+              <span>Scan HP</span>
+              {mobileConnected && (
+                <span
+                  className="ml-0.5 h-2.5 w-2.5 rounded-full bg-[#22C55E] border border-black animate-pulse"
+                  aria-label="HP terhubung"
+                />
+              )}
+            </button>
+
+            <div
+              className={cn(
+                "hidden md:flex items-center gap-1.5 px-2.5 py-2 border-2 border-black font-black uppercase text-[10px] tracking-wide shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] whitespace-nowrap",
+                mobileConnected
+                  ? "bg-[#22C55E] text-white"
+                  : "bg-white text-black"
+              )}
+              title={
+                mobileConnected
+                  ? "HP Android terhubung dan siap mengirim hasil scan"
+                  : "Scanner USB/Bluetooth siap dipakai langsung tanpa klik input"
+              }
+            >
+              <ScanBarcode className="h-3.5 w-3.5 stroke-[2.5px]" />
+              <span>{mobileConnected ? "HP Terhubung" : "USB Scanner Siap"}</span>
+            </div>
+          </div>
         </div>
 
         {/* Categories Pills */}
@@ -623,7 +908,7 @@ export default function KasirPage() {
             </button>
             <button
               onClick={() => {
-                if (transaction) handlePrint();
+                if (transaction) void handlePrint();
                 else toast.error("Belum ada transaksi selesai untuk dicetak");
               }}
               className="flex items-center justify-center gap-1 py-2 border-2 border-black bg-white text-black font-black uppercase text-[10px] rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-zinc-100 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
@@ -750,9 +1035,21 @@ export default function KasirPage() {
           </DialogHeader>
           
           {transaction && (
-            <div id="thermal-receipt" className="space-y-4 text-xs font-mono printable-receipt">
+            <div
+              id="thermal-receipt"
+              className={cn(
+                "space-y-4 text-xs font-mono printable-receipt",
+                settings.printerPaperWidth === 80 && "paper-80mm"
+              )}
+            >
               <div className="text-center space-y-1">
-                <p className="font-black text-sm uppercase">TOKO SIDOMORO</p>
+                <p className="font-black text-sm uppercase">{settings.storeName || "KasirQu"}</p>
+                {settings.storeAddress && (
+                  <p className="text-zinc-600 text-[10px]">{settings.storeAddress}</p>
+                )}
+                {settings.storePhone && (
+                  <p className="text-zinc-600 text-[10px]">Telp: {settings.storePhone}</p>
+                )}
                 <p className="text-zinc-600">{transaction.invoiceNumber}</p>
                 <p className="text-zinc-500 text-[10px]">{new Date(transaction.createdAt).toLocaleString("id-ID")}</p>
               </div>
@@ -801,19 +1098,20 @@ export default function KasirPage() {
               </div>
 
               <div className="text-center border-t-2 border-dashed border-black/30 pt-3 text-[10px] font-black uppercase text-zinc-500 tracking-wider">
-                <p>Terima kasih telah berbelanja</p>
-                <p>Layanan Pelanggan KasirQu</p>
+                <p>{settings.receiptFooter || "Terima kasih telah berbelanja"}</p>
+                <p>KasirQu Local POS</p>
               </div>
             </div>
           )}
           
           <DialogFooter className="gap-2.5 pt-3">
             <button 
-              onClick={handlePrint} 
-              className="flex-1 py-2 border-2 border-black bg-white text-black font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-zinc-100 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all flex items-center justify-center gap-2 cursor-pointer"
+              onClick={() => void handlePrint()} 
+              disabled={isPrinting}
+              className="flex-1 py-2 border-2 border-black bg-white text-black font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-zinc-100 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               <Printer className="h-4.5 w-4.5" />
-              Cetak
+              {isPrinting ? "Mencetak..." : "Cetak"}
             </button>
             <button 
               onClick={() => setIsReceiptOpen(false)} 
@@ -824,6 +1122,22 @@ export default function KasirPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <WebcamScannerModal
+        open={isWebcamOpen}
+        onOpenChange={setIsWebcamOpen}
+        onScan={(code) => {
+          void handleBarcodeScanned(code, "webcam");
+        }}
+        mode="continuous"
+        title="Scan Barcode Kasir (Webcam)"
+        lastScannedLabel={lastScannedLabel}
+      />
+
+      <MobileScannerModal
+        open={isMobileModalOpen}
+        onOpenChange={setIsMobileModalOpen}
+      />
     </div>
   );
 }

@@ -31,13 +31,22 @@ body {
     left: 0;
     top: 0;
     width: 58mm;
-    max-width: 80mm;
+    max-width: 58mm;
     margin: 0;
     padding: 2mm;
     color: #000000 !important;
     background: #ffffff !important;
     font-size: 11px !important;
     line-height: 1.25 !important;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+  #thermal-receipt.paper-80mm {
+    width: 80mm;
+    max-width: 80mm;
+    padding: 3mm;
+    font-size: 12px !important;
   }
   #thermal-receipt .receipt-items-scroll {
     max-height: none !important;
