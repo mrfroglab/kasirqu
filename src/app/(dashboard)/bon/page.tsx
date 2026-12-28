@@ -2,10 +2,16 @@
 
 import { useState, useEffect } from "react";
 import { formatRupiah, formatDateTime, cn } from "@/lib/utils";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { Plus, Wallet, Search } from "lucide-react";
-import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
+import { Plus, Wallet, Search, CheckCircle2, Clock, AlertCircle } from "lucide-react";
 
 interface Debt {
   id: string;
@@ -50,7 +56,9 @@ export default function BonPage() {
     }
   };
 
-  useEffect(() => { fetchDebts(); }, []);
+  useEffect(() => {
+    fetchDebts();
+  }, []);
 
   const filteredDebts = debts.filter((d) => {
     const matchSearch = d.customerName.toLowerCase().includes(search.toLowerCase());
@@ -58,6 +66,8 @@ export default function BonPage() {
     return matchSearch && matchStatus;
   });
 
+  const totalPiutang = debts.reduce((s, d) => s + Number(d.amount), 0);
+  const totalPaid = debts.reduce((s, d) => s + Number(d.paidAmount || 0), 0);
   const totalOutstanding = debts
     .filter((d) => d.status !== "PAID")
     .reduce((sum, d) => sum + (Number(d.amount) - Number(d.paidAmount || 0)), 0);
@@ -115,234 +125,259 @@ export default function BonPage() {
 
   const statusBadge = (status: string) => {
     switch (status) {
-      case "UNPAID": 
+      case "UNPAID":
         return (
-          <span className="inline-flex items-center border border-black bg-[#EF4444] text-white px-2 py-0.5 font-black uppercase text-[9px] rounded-none shadow-[1px_1px_0px_0px_rgba(0,0,0,1)]">
+          <span className="inline-flex items-center rounded-full bg-[#FDE8E8] text-[#EF4444] px-2.5 py-1 font-semibold text-xs">
             Belum Dibayar
           </span>
         );
-      case "PARTIAL": 
+      case "PARTIAL":
         return (
-          <span className="inline-flex items-center border border-black bg-[#FFD400] text-black px-2 py-0.5 font-black uppercase text-[9px] rounded-none shadow-[1px_1px_0px_0px_rgba(0,0,0,1)]">
+          <span className="inline-flex items-center rounded-full bg-[#FEF5E7] text-[#D97706] px-2.5 py-1 font-semibold text-xs">
             Angsuran
           </span>
         );
-      case "PAID": 
+      case "PAID":
         return (
-          <span className="inline-flex items-center border border-black bg-[#22C55E] text-white px-2 py-0.5 font-black uppercase text-[9px] rounded-none shadow-[1px_1px_0px_0px_rgba(0,0,0,1)]">
+          <span className="inline-flex items-center rounded-full bg-[#E8F8F0] text-[#16A34A] px-2.5 py-1 font-semibold text-xs">
             Lunas
           </span>
         );
-      default: 
+      default:
         return (
-          <span className="inline-flex items-center border border-black bg-zinc-500 text-white px-2 py-0.5 font-black uppercase text-[9px] rounded-none shadow-[1px_1px_0px_0px_rgba(0,0,0,1)]">
+          <span className="inline-flex items-center rounded-full bg-slate-100 text-slate-600 px-2.5 py-1 font-semibold text-xs">
             {status}
           </span>
         );
     }
   };
 
+  const statusTabs = [
+    { id: "all", label: "Semua" },
+    { id: "UNPAID", label: "Belum Bayar" },
+    { id: "PARTIAL", label: "Angsuran" },
+    { id: "PAID", label: "Lunas" },
+  ];
+
   return (
-    <div className="space-y-6 text-black font-sans">
-      
-      {/* Header and Actions */}
+    <div className="space-y-6">
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black uppercase tracking-widest">Bon & Utang</h1>
-          <p className="text-xs font-bold text-zinc-500 uppercase tracking-wide mt-1">Kelola bon/utang belanja pelanggan</p>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#151D3B]">
+            Bon & Utang
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Pantau piutang pelanggan dan catat pembayaran angsuran
+          </p>
         </div>
-        
+
         <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
           <DialogTrigger asChild>
-            <button className="flex items-center gap-2 px-4 py-2.5 border-2 border-black bg-[#1E3FCF] text-white font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-blue-700 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer">
-              <Plus className="h-4.5 w-4.5 stroke-[2.5px]" />
+            <button className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#151D3B] hover:bg-[#1E293B] text-white font-semibold text-xs shadow-md transition-all cursor-pointer">
+              <Plus className="h-4 w-4" />
               Catat Bon Baru
             </button>
           </DialogTrigger>
-          <DialogContent className="border-[3px] border-black bg-white shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] rounded-none text-black max-w-md">
+          <DialogContent className="rounded-3xl border border-slate-200/80 bg-white shadow-2xl text-[#151D3B] max-w-md">
             <DialogHeader>
-              <DialogTitle className="font-black text-lg uppercase tracking-wider text-black">CATAT UTANG BARU</DialogTitle>
+              <DialogTitle className="text-lg font-bold text-[#151D3B]">Catat Bon Baru</DialogTitle>
             </DialogHeader>
-            <div className="space-y-4 pt-2">
-              {/* Customer Name */}
-              <div className="space-y-1">
-                <label className="text-xs font-black uppercase text-black block">Nama Pelanggan *</label>
+            <div className="space-y-4 pt-1">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-600 block">
+                  Nama Pelanggan *
+                </label>
                 <input
                   value={formData.customerName}
                   onChange={(e) => setFormData({ ...formData, customerName: e.target.value })}
                   placeholder="Nama pelanggan..."
-                  className="w-full p-2.5 border-2 border-black bg-white text-black font-bold focus:outline-none focus:bg-zinc-50 rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-xs"
+                  className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-[#F8F9FE] text-xs font-medium text-[#151D3B] focus:border-[#5B5CE6] focus:bg-white focus:outline-none"
                 />
               </div>
 
-              {/* Customer Phone */}
-              <div className="space-y-1">
-                <label className="text-xs font-black uppercase text-black block">No. HP (Opsional)</label>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-600 block">
+                  No. HP (Opsional)
+                </label>
                 <input
                   value={formData.customerPhone}
                   onChange={(e) => setFormData({ ...formData, customerPhone: e.target.value })}
-                  placeholder="Contoh: 08123456789"
-                  className="w-full p-2.5 border-2 border-black bg-white text-black font-bold focus:outline-none focus:bg-zinc-50 rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-xs"
+                  placeholder="08123456789"
+                  className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-[#F8F9FE] text-xs font-medium text-[#151D3B] focus:border-[#5B5CE6] focus:bg-white focus:outline-none"
                 />
               </div>
 
-              {/* Amount */}
-              <div className="space-y-1">
-                <label className="text-xs font-black uppercase text-black block">Jumlah Utang *</label>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-600 block">
+                  Jumlah Utang *
+                </label>
                 <input
                   type="number"
                   min="0"
                   value={formData.amount}
                   onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
                   placeholder="0"
-                  className="w-full p-2.5 border-2 border-black bg-white text-black font-mono font-bold focus:outline-none focus:bg-zinc-50 rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-xs"
+                  className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-[#F8F9FE] text-xs font-bold tabular-nums text-[#151D3B] focus:border-[#5B5CE6] focus:bg-white focus:outline-none"
                 />
               </div>
 
-              {/* Note */}
-              <div className="space-y-1">
-                <label className="text-xs font-black uppercase text-black block">Catatan (Opsional)</label>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-600 block">
+                  Catatan (Opsional)
+                </label>
                 <input
                   value={formData.note}
                   onChange={(e) => setFormData({ ...formData, note: e.target.value })}
-                  placeholder="Contoh: bon beras 5kg, belanja mingguan..."
-                  className="w-full p-2 border-2 border-black bg-white text-black font-bold focus:outline-none focus:bg-zinc-50 rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-xs"
+                  placeholder="Contoh: bon beras 5kg..."
+                  className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-[#F8F9FE] text-xs font-medium text-[#151D3B] focus:border-[#5B5CE6] focus:bg-white focus:outline-none"
                 />
               </div>
             </div>
-            <DialogFooter className="gap-2.5 pt-4">
-              <button 
+            <DialogFooter className="gap-2.5 pt-2">
+              <button
                 onClick={() => setIsAddOpen(false)}
-                className="flex-1 py-2.5 border-2 border-black bg-white text-black font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-zinc-100 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+                className="flex-1 py-2.5 rounded-2xl border border-slate-200 bg-white text-slate-600 font-semibold text-xs hover:bg-slate-50 cursor-pointer"
               >
                 Batal
               </button>
-              <button 
-                onClick={handleAdd} 
+              <button
+                onClick={handleAdd}
                 disabled={isSubmitting}
-                className="flex-1 py-2.5 border-2 border-black bg-[#1E3FCF] text-white font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-blue-700 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
+                className="flex-1 py-2.5 rounded-2xl bg-[#5B5CE6] hover:bg-[#4C4DD4] text-white font-semibold text-xs disabled:opacity-50 cursor-pointer"
               >
-                {isSubmitting ? "Menyimpan..." : "Simpan Catatan"}
+                {isSubmitting ? "Menyimpan..." : "Simpan"}
               </button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
       </div>
 
-      {/* Summary Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {/* Total Piutang */}
-        <div className="border-[3px] border-black bg-white p-4 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] rounded-none">
-          <p className="text-[10px] font-black uppercase text-zinc-500 tracking-wider">Total Piutang</p>
-          <p className="text-xl font-black mt-1 font-mono text-[#1E3FCF]">
-            {formatRupiah(debts.reduce((s, d) => s + Number(d.amount), 0))}
-          </p>
-        </div>
-
-        {/* Sudah Dibayar */}
-        <div className="border-[3px] border-black bg-white p-4 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] rounded-none">
-          <p className="text-[10px] font-black uppercase text-zinc-500 tracking-wider">Sudah Dibayar</p>
-          <p className="text-xl font-black mt-1 font-mono text-[#22C55E]">
-            {formatRupiah(debts.reduce((s, d) => s + Number(d.paidAmount || 0), 0))}
-          </p>
-        </div>
-
-        {/* Sisa Piutang */}
-        <div className="border-[3px] border-black bg-white p-4 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] rounded-none">
-          <p className="text-[10px] font-black uppercase text-zinc-500 tracking-wider">Sisa Belum Dibayar</p>
-          <p className="text-xl font-black mt-1 font-mono text-[#EF4444]">
-            {formatRupiah(totalOutstanding)}
-          </p>
-        </div>
-      </div>
-
-      {/* Main Table Card */}
-      <div className="border-[3px] border-black bg-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] rounded-none">
-        
-        {/* Card Header & Filters */}
-        <div className="p-4 border-b-[3px] border-black flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <h2 className="font-black text-sm uppercase tracking-wider text-black">DAFTAR BON PELANGGAN</h2>
-          
-          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-            {/* Search Input */}
-            <div className="relative w-full sm:w-60">
-              <Search className="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-black stroke-[2.5px]" />
-              <input
-                placeholder="Cari pelanggan..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="h-10 w-full pl-9 pr-3 border-2 border-black bg-white font-bold text-black focus:outline-none focus:bg-zinc-50 rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-xs"
-              />
-            </div>
-            
-            {/* Status Select Filter */}
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="h-10 w-full sm:w-48 px-3 border-2 border-black bg-white text-black font-bold focus:outline-none focus:ring-0 focus:bg-zinc-50 rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-xs">
-                <SelectValue placeholder="Semua Status" />
-              </SelectTrigger>
-              <SelectContent className="border-2 border-black bg-white text-black font-bold rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
-                <SelectItem value="all" className="text-xs font-bold rounded-none">Semua Status</SelectItem>
-                <SelectItem value="UNPAID" className="text-xs font-bold rounded-none">Belum Dibayar</SelectItem>
-                <SelectItem value="PARTIAL" className="text-xs font-bold rounded-none">Angsuran</SelectItem>
-                <SelectItem value="PAID" className="text-xs font-bold rounded-none">Lunas</SelectItem>
-              </SelectContent>
-            </Select>
+      {/* Summary Stat Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="rounded-3xl bg-white p-5 border border-slate-200/70 shadow-[0_4px_20px_-4px_rgba(91,92,230,0.06)] flex items-center gap-4">
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#EEF0FF] text-[#5B5CE6]">
+            <Wallet className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="text-xs font-medium text-slate-500">Total Piutang</p>
+            <p className="text-lg font-extrabold text-[#151D3B] tabular-nums mt-0.5">
+              {formatRupiah(totalPiutang)}
+            </p>
           </div>
         </div>
 
-        {/* Table Content (Card List on Mobile, Table on Desktop) */}
-        <div className="p-0 overflow-x-auto">
+        <div className="rounded-3xl bg-white p-5 border border-slate-200/70 shadow-[0_4px_20px_-4px_rgba(91,92,230,0.06)] flex items-center gap-4">
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#E8F8F0] text-[#16A34A]">
+            <CheckCircle2 className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="text-xs font-medium text-slate-500">Sudah Dibayar</p>
+            <p className="text-lg font-extrabold text-[#16A34A] tabular-nums mt-0.5">
+              {formatRupiah(totalPaid)}
+            </p>
+          </div>
+        </div>
+
+        <div className="rounded-3xl bg-white p-5 border border-slate-200/70 shadow-[0_4px_20px_-4px_rgba(91,92,230,0.06)] flex items-center gap-4">
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#FDE8E8] text-[#EF4444]">
+            <AlertCircle className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="text-xs font-medium text-slate-500">Sisa Belum Dibayar</p>
+            <p className="text-lg font-extrabold text-[#EF4444] tabular-nums mt-0.5">
+              {formatRupiah(totalOutstanding)}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Main List Card (inspired by Image 1's "My Tasks" pill tabs + list) */}
+      <div className="rounded-[28px] bg-white border border-slate-200/70 shadow-[0_6px_24px_-6px_rgba(91,92,230,0.08)] overflow-hidden">
+        <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="relative flex-1 max-w-md">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              placeholder="Cari nama pelanggan..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="h-10 w-full pl-10 pr-4 rounded-2xl bg-[#F8F9FE] border border-slate-200/80 text-xs font-medium text-[#151D3B] placeholder:text-slate-400 focus:border-[#5B5CE6] focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <div className="flex gap-1.5 overflow-x-auto">
+            {statusTabs.map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setStatusFilter(tab.id)}
+                className={cn(
+                  "px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap",
+                  statusFilter === tab.id
+                    ? "bg-[#5B5CE6] text-white shadow-sm"
+                    : "bg-[#F5F7FF] text-slate-600 hover:bg-[#EEF0FF]"
+                )}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
           {loading ? (
-            <div className="p-6 space-y-4">
-              {[...Array(5)].map((_, i) => (
-                <div key={i} className="animate-pulse h-10 bg-zinc-200 rounded-none border border-black/10" />
+            <div className="p-6 space-y-3">
+              {[...Array(4)].map((_, i) => (
+                <div key={i} className="h-14 rounded-2xl bg-slate-100 animate-pulse" />
               ))}
             </div>
           ) : filteredDebts.length === 0 ? (
-            <div className="text-center py-16 text-zinc-400 p-6">
-              <Wallet className="h-12 w-12 mx-auto text-zinc-300 mb-3" />
-              <p className="text-xs font-black uppercase text-zinc-500 tracking-wider">
+            <div className="text-center py-16 px-6">
+              <Clock className="h-12 w-12 mx-auto text-slate-300 mb-3" />
+              <p className="text-sm font-bold text-slate-500">
                 {debts.length === 0 ? "Belum ada catatan bon" : "Tidak ada bon yang cocok"}
               </p>
             </div>
           ) : (
             <>
-              {/* Mobile Card View (md:hidden) */}
-              <div className="grid grid-cols-1 gap-3 p-3 md:hidden">
+              <div className="grid grid-cols-1 gap-3 p-4 md:hidden">
                 {filteredDebts.map((debt) => {
                   const remaining = Number(debt.amount) - Number(debt.paidAmount || 0);
                   return (
-                    <div
-                      key={debt.id}
-                      className="border-2 border-black bg-white p-3.5 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] flex flex-col gap-3"
-                    >
+                    <div key={debt.id} className="rounded-2xl bg-[#F8F9FE] p-4 space-y-3">
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <p className="font-black text-xs uppercase text-black">{debt.customerName}</p>
-                          <p className="text-[10px] text-zinc-500 font-bold">{debt.customerPhone || "Tanpa No. HP"}</p>
+                          <p className="font-bold text-sm text-[#151D3B]">{debt.customerName}</p>
+                          <p className="text-xs text-slate-400">{debt.customerPhone || "Tanpa No. HP"}</p>
                         </div>
                         {statusBadge(debt.status)}
                       </div>
-
-                      <div className="grid grid-cols-3 gap-2 py-2 border-y border-dashed border-black/20 text-center font-mono">
+                      <div className="grid grid-cols-3 gap-2 py-2.5 px-3 rounded-xl bg-white text-center">
                         <div>
-                          <p className="text-[9px] font-black uppercase text-zinc-500 font-sans">Total Utang</p>
-                          <p className="text-xs font-bold text-zinc-700">{formatRupiah(Number(debt.amount))}</p>
+                          <p className="text-[10px] text-slate-400">Total</p>
+                          <p className="text-xs font-semibold text-slate-700 tabular-nums">
+                            {formatRupiah(Number(debt.amount))}
+                          </p>
                         </div>
                         <div>
-                          <p className="text-[9px] font-black uppercase text-zinc-500 font-sans">Dibayar</p>
-                          <p className="text-xs font-bold text-emerald-600">{formatRupiah(Number(debt.paidAmount || 0))}</p>
+                          <p className="text-[10px] text-slate-400">Dibayar</p>
+                          <p className="text-xs font-semibold text-[#16A34A] tabular-nums">
+                            {formatRupiah(Number(debt.paidAmount || 0))}
+                          </p>
                         </div>
                         <div>
-                          <p className="text-[9px] font-black uppercase text-zinc-500 font-sans">Sisa</p>
-                          <p className={cn("text-xs font-black", remaining > 0 ? "text-red-500" : "text-emerald-600")}>
+                          <p className="text-[10px] text-slate-400">Sisa</p>
+                          <p
+                            className={cn(
+                              "text-xs font-bold tabular-nums",
+                              remaining > 0 ? "text-[#EF4444]" : "text-[#16A34A]"
+                            )}
+                          >
                             {formatRupiah(remaining)}
                           </p>
                         </div>
                       </div>
-
                       <div className="flex items-center justify-between">
-                        <span className="text-[9px] font-mono text-zinc-400 font-bold">
+                        <span className="text-[11px] text-slate-400">
                           {formatDateTime(debt.createdAt)}
                         </span>
                         {debt.status !== "PAID" && (
@@ -352,9 +387,9 @@ export default function BonPage() {
                               setPaymentAmount("");
                               setIsPayOpen(true);
                             }}
-                            className="px-4 py-2 border-2 border-black bg-[#FFD400] text-black font-black uppercase text-xs rounded-none shadow-[1.5px_1.5px_0px_0px_rgba(0,0,0,1)] active:translate-y-[1px]"
+                            className="px-4 py-1.5 rounded-full bg-[#5B5CE6] text-white font-semibold text-xs cursor-pointer"
                           >
-                            Bayar Angsuran
+                            Bayar
                           </button>
                         )}
                       </div>
@@ -363,41 +398,45 @@ export default function BonPage() {
                 })}
               </div>
 
-              {/* Desktop Table View */}
               <table className="hidden md:table w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b-[3px] border-black bg-zinc-50">
-                    <th className="p-3.5 text-xs font-black uppercase tracking-wider text-black border-r border-black/10">Pelanggan</th>
-                    <th className="p-3.5 text-xs font-black uppercase tracking-wider text-black border-r border-black/10">Kontak</th>
-                    <th className="p-3.5 text-xs font-black uppercase tracking-wider text-black border-r border-black/10 text-right">Total Utang</th>
-                    <th className="p-3.5 text-xs font-black uppercase tracking-wider text-black border-r border-black/10 text-right">Dibayar</th>
-                    <th className="p-3.5 text-xs font-black uppercase tracking-wider text-black border-r border-black/10 text-right">Sisa</th>
-                    <th className="p-3.5 text-xs font-black uppercase tracking-wider text-black border-r border-black/10">Status</th>
-                    <th className="p-3.5 text-xs font-black uppercase tracking-wider text-black border-r border-black/10">Invoice</th>
-                    <th className="p-3.5 text-xs font-black uppercase tracking-wider text-black border-r border-black/10 text-right">Tanggal</th>
-                    <th className="p-3.5 text-xs font-black uppercase tracking-wider text-black text-right">Aksi</th>
+                  <tr className="border-b border-slate-100 bg-[#F8F9FE]">
+                    <th className="py-3.5 px-6 text-xs font-semibold text-slate-500">Pelanggan</th>
+                    <th className="py-3.5 px-4 text-xs font-semibold text-slate-500 text-right">Total Utang</th>
+                    <th className="py-3.5 px-4 text-xs font-semibold text-slate-500 text-right">Dibayar</th>
+                    <th className="py-3.5 px-4 text-xs font-semibold text-slate-500 text-right">Sisa</th>
+                    <th className="py-3.5 px-4 text-xs font-semibold text-slate-500">Status</th>
+                    <th className="py-3.5 px-4 text-xs font-semibold text-slate-500 text-right">Tanggal</th>
+                    <th className="py-3.5 px-6 text-xs font-semibold text-slate-500 text-right">Aksi</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-slate-100">
                   {filteredDebts.map((debt) => {
                     const remaining = Number(debt.amount) - Number(debt.paidAmount || 0);
                     return (
-                      <tr key={debt.id} className="border-b-2 border-black/10 hover:bg-zinc-50/50">
-                        <td className="p-3 text-xs font-bold uppercase text-black border-r border-black/10">{debt.customerName}</td>
-                        <td className="p-3 text-xs font-bold text-zinc-500 border-r border-black/10">{debt.customerPhone || "-"}</td>
-                        <td className="p-3 text-xs font-mono font-bold text-right text-zinc-700 border-r border-black/10">{formatRupiah(Number(debt.amount))}</td>
-                        <td className="p-3 text-xs font-mono font-bold text-right text-zinc-700 border-r border-black/10">{formatRupiah(Number(debt.paidAmount || 0))}</td>
-                        <td className="p-3 text-xs font-mono font-black text-right border-r border-black/10">
-                          <span className={remaining > 0 ? "text-[#EF4444]" : "text-[#22C55E]"}>
+                      <tr key={debt.id} className="hover:bg-[#F8F9FE]/70 transition-colors">
+                        <td className="py-3.5 px-6">
+                          <p className="font-semibold text-sm text-[#151D3B]">{debt.customerName}</p>
+                          <p className="text-xs text-slate-400">
+                            {debt.customerPhone || debt.transaction?.invoiceNumber || "—"}
+                          </p>
+                        </td>
+                        <td className="py-3.5 px-4 text-xs font-semibold text-slate-600 text-right tabular-nums">
+                          {formatRupiah(Number(debt.amount))}
+                        </td>
+                        <td className="py-3.5 px-4 text-xs font-semibold text-[#16A34A] text-right tabular-nums">
+                          {formatRupiah(Number(debt.paidAmount || 0))}
+                        </td>
+                        <td className="py-3.5 px-4 text-sm font-bold text-right tabular-nums">
+                          <span className={remaining > 0 ? "text-[#EF4444]" : "text-[#16A34A]"}>
                             {formatRupiah(remaining)}
                           </span>
                         </td>
-                        <td className="p-3 text-xs border-r border-black/10">{statusBadge(debt.status)}</td>
-                        <td className="p-3 text-xs font-mono text-zinc-500 border-r border-black/10">
-                          {debt.transaction?.invoiceNumber || "-"}
+                        <td className="py-3.5 px-4">{statusBadge(debt.status)}</td>
+                        <td className="py-3.5 px-4 text-xs text-slate-400 text-right tabular-nums">
+                          {formatDateTime(debt.createdAt)}
                         </td>
-                        <td className="p-3 text-xs font-mono font-bold text-right text-zinc-500 border-r border-black/10">{formatDateTime(debt.createdAt)}</td>
-                        <td className="p-3 text-right">
+                        <td className="py-3.5 px-6 text-right">
                           {debt.status !== "PAID" && (
                             <button
                               onClick={() => {
@@ -405,7 +444,7 @@ export default function BonPage() {
                                 setPaymentAmount("");
                                 setIsPayOpen(true);
                               }}
-                              className="px-3 py-1.5 border-2 border-black bg-[#FFD400] text-black font-black uppercase text-[10px] rounded-none shadow-[1.5px_1.5px_0px_0px_rgba(0,0,0,1)] hover:bg-[#ffe140] active:translate-y-[1.5px] active:shadow-none transition-all cursor-pointer"
+                              className="px-4 py-1.5 rounded-full bg-[#5B5CE6] hover:bg-[#4C4DD4] text-white font-semibold text-xs transition-colors cursor-pointer"
                             >
                               Bayar
                             </button>
@@ -421,63 +460,72 @@ export default function BonPage() {
         </div>
       </div>
 
-      {/* Payment Dialog */}
+      {/* Pay Debt Dialog */}
       <Dialog open={isPayOpen} onOpenChange={setIsPayOpen}>
-        <DialogContent className="border-[3px] border-black bg-white shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] rounded-none text-black max-w-md">
+        <DialogContent className="rounded-3xl border border-slate-200/80 bg-white shadow-2xl text-[#151D3B] max-w-md">
           <DialogHeader>
-            <DialogTitle className="font-black text-lg uppercase tracking-wider text-black">BAYAR ANGSURAN UTANG</DialogTitle>
+            <DialogTitle className="text-lg font-bold text-[#151D3B]">
+              Bayar Angsuran Utang
+            </DialogTitle>
           </DialogHeader>
           {payingDebt && (
-            <div className="space-y-4 pt-2">
-              <div className="border-2 border-black bg-zinc-50 p-4 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] rounded-none space-y-2">
-                <div className="flex justify-between text-xs font-bold uppercase text-zinc-600">
-                  <span>Nama Pelanggan</span>
-                  <span className="font-black">{payingDebt.customerName}</span>
+            <div className="space-y-4 pt-1">
+              <div className="rounded-2xl bg-[#F5F7FF] p-4 space-y-2">
+                <div className="flex justify-between text-xs text-slate-500">
+                  <span>Pelanggan</span>
+                  <span className="font-bold text-[#151D3B]">{payingDebt.customerName}</span>
                 </div>
-                <div className="flex justify-between text-xs font-bold uppercase text-black">
+                <div className="flex justify-between text-xs text-slate-500">
                   <span>Sisa Tagihan</span>
-                  <span className="font-black text-[#EF4444] font-mono">
+                  <span className="font-bold text-[#EF4444] tabular-nums">
                     {formatRupiah(Number(payingDebt.amount) - Number(payingDebt.paidAmount || 0))}
                   </span>
                 </div>
               </div>
-              
-              <div className="space-y-1">
-                <label className="text-xs font-black uppercase text-black block">Jumlah Pembayaran</label>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-600 block">
+                  Jumlah Pembayaran
+                </label>
                 <input
                   type="number"
                   min="0"
                   value={paymentAmount}
                   onChange={(e) => setPaymentAmount(e.target.value)}
                   placeholder="0"
-                  className="w-full p-2.5 border-2 border-black bg-white text-black font-mono font-bold focus:outline-none focus:bg-zinc-50 rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-xs"
+                  className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-[#F8F9FE] text-sm font-bold tabular-nums text-[#151D3B] focus:border-[#5B5CE6] focus:bg-white focus:outline-none"
                   autoFocus
                 />
               </div>
 
               {paymentAmount && (
-                <div className="flex justify-between text-xs font-black uppercase text-black border-t border-dashed border-black/20 pt-2">
+                <div className="flex justify-between text-xs font-semibold text-slate-600 pt-1">
                   <span>Sisa Setelah Bayar</span>
-                  <span className="font-mono text-[#1E3FCF]">
+                  <span className="font-bold text-[#5B5CE6] tabular-nums">
                     {formatRupiah(
-                      Math.max(0, Number(payingDebt.amount) - Number(payingDebt.paidAmount || 0) - parseFloat(paymentAmount))
+                      Math.max(
+                        0,
+                        Number(payingDebt.amount) -
+                          Number(payingDebt.paidAmount || 0) -
+                          parseFloat(paymentAmount)
+                      )
                     )}
                   </span>
                 </div>
               )}
             </div>
           )}
-          <DialogFooter className="gap-2.5 pt-4">
-            <button 
+          <DialogFooter className="gap-2.5 pt-2">
+            <button
               onClick={() => setIsPayOpen(false)}
-              className="flex-1 py-2.5 border-2 border-black bg-white text-black font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-zinc-100 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+              className="flex-1 py-2.5 rounded-2xl border border-slate-200 bg-white text-slate-600 font-semibold text-xs hover:bg-slate-50 cursor-pointer"
             >
               Batal
             </button>
-            <button 
-              onClick={handlePay} 
+            <button
+              onClick={handlePay}
               disabled={isPaying || !paymentAmount}
-              className="flex-1 py-2.5 border-2 border-black bg-[#22C55E] text-white font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-green-600 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
+              className="flex-1 py-2.5 rounded-2xl bg-[#16A34A] hover:bg-emerald-600 text-white font-semibold text-xs disabled:opacity-50 cursor-pointer"
             >
               {isPaying ? "Memproses..." : "Bayar Sekarang"}
             </button>

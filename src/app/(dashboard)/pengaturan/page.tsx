@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
-import { Save, Send, Store, Clock, Bell } from "lucide-react";
+import { Save, Send, Store, Clock, Bell, ShieldCheck } from "lucide-react";
 
 interface SettingsData {
   storeName: string;
@@ -17,7 +17,7 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [settings, setSettings] = useState<SettingsData>({
-    storeName: "Sidomoro",
+    storeName: "KasirQu Store",
     telegramBotToken: "",
     telegramChatId: "",
     lowStockThresholdDefault: 5,
@@ -30,7 +30,7 @@ export default function SettingsPage() {
       .then((data) => {
         if (data?.id) {
           setSettings({
-            storeName: data.storeName || "Sidomoro",
+            storeName: data.storeName || "KasirQu Store",
             telegramBotToken: data.telegramBotToken || "",
             telegramChatId: data.telegramChatId || "",
             lowStockThresholdDefault: Number(data.lowStockThresholdDefault || 5),
@@ -77,168 +77,189 @@ export default function SettingsPage() {
   };
 
   if (loading) {
-return (
-    <div className="space-y-6 text-black font-sans">
-        <div className="h-8 w-2/5 bg-zinc-200 animate-pulse rounded-none border border-black/10" />
-        <div className="space-y-4">
-          {[...Array(3)].map((_, i) => (
-            <div key={i} className="border-[3px] border-black bg-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] rounded-none animate-pulse">
-              <div className="border-b-[3px] border-black p-4 bg-zinc-50 h-16" />
-              <div className="p-4 space-y-4">
-                <div className="h-4 bg-zinc-200 w-1/4 rounded" />
-                <div className="h-10 bg-zinc-200 rounded-none border border-black/10" />
-                <div className="h-10 bg-zinc-200 rounded-none border border-black/10" />
-              </div>
-            </div>
-          ))}
-        </div>
+    return (
+      <div className="space-y-6">
+        <div className="h-44 rounded-[30px] bg-[#151D3B]/15 animate-pulse" />
+        <div className="h-56 rounded-[28px] bg-white animate-pulse" />
       </div>
     );
   }
 
+  const botConfigured = Boolean(settings.telegramBotToken && settings.telegramChatId);
+
   return (
-    <div className="space-y-6 text-black font-sans">
-      
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black uppercase tracking-widest">Pengaturan</h1>
-          <p className="text-xs font-bold text-zinc-500 uppercase tracking-wide mt-1">Konfigurasi profile toko & integrasi bot</p>
+    <div className="space-y-6 max-w-4xl">
+      {/* Dark Navy Profile Hero Card (Reference Image 1 Profile Screen) */}
+      <div className="rounded-[30px] bg-gradient-to-br from-[#151D3B] via-[#1B254B] to-[#232F5E] p-6 sm:p-8 text-white shadow-[0_18px_40px_-12px_rgba(21,29,59,0.45)]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#5B5CE6] text-white shadow-lg ring-4 ring-white/10 shrink-0">
+              <Store className="h-8 w-8" />
+            </div>
+            <div>
+              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+                {settings.storeName || "KasirQu Store"}
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
+                Pengaturan identitas toko, jadwal rekap, & notifikasi Telegram
+              </p>
+            </div>
+          </div>
+          <span className="inline-flex items-center gap-1.5 self-start sm:self-center rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-emerald-300">
+            <ShieldCheck className="h-4 w-4" />
+            Sistem Aktif
+          </span>
+        </div>
+
+        {/* 3-Column Stats Strip (Reference Image 1) */}
+        <div className="grid grid-cols-3 gap-3 mt-6 pt-5 border-t border-white/10">
+          <div className="rounded-2xl bg-white/8 px-4 py-3 text-center">
+            <p className="text-lg font-extrabold tabular-nums">
+              {settings.lowStockThresholdDefault}
+            </p>
+            <p className="text-[11px] text-slate-300 mt-0.5">Min. Stok Default</p>
+          </div>
+          <div className="rounded-2xl bg-white/8 px-4 py-3 text-center">
+            <p className="text-lg font-extrabold tabular-nums">{settings.dailyReportTime}</p>
+            <p className="text-[11px] text-slate-300 mt-0.5">Jam Rekap</p>
+          </div>
+          <div className="rounded-2xl bg-white/8 px-4 py-3 text-center">
+            <p className="text-lg font-extrabold">{botConfigured ? "Aktif" : "Off"}</p>
+            <p className="text-[11px] text-slate-300 mt-0.5">Bot Telegram</p>
+          </div>
         </div>
       </div>
 
       {/* Store Info Card */}
-      <div className="border-[3px] border-black bg-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] rounded-none">
-        <div className="border-b-[3px] border-black p-4 bg-zinc-50 flex items-center gap-2.5">
-          <Store className="h-5 w-5 text-black stroke-[2.5px]" />
+      <div className="rounded-[28px] bg-white border border-slate-200/70 shadow-[0_6px_24px_-6px_rgba(91,92,230,0.08)] overflow-hidden">
+        <div className="px-6 py-4.5 border-b border-slate-100 flex items-center gap-3">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EEF0FF] text-[#5B5CE6]">
+            <Store className="h-4.5 w-4.5" />
+          </div>
           <div>
-            <h2 className="font-black text-xs uppercase tracking-wider text-black">INFORMASI TOKO</h2>
-            <p className="text-[10px] font-bold text-zinc-500 uppercase mt-0.5">Nama toko yang dicetak pada struk & laporan</p>
+            <h2 className="font-bold text-sm text-[#151D3B]">Informasi Toko</h2>
+            <p className="text-xs text-slate-400">Nama toko yang ditampilkan pada struk & laporan</p>
           </div>
         </div>
-        <div className="p-4 space-y-4">
-          <div className="space-y-1">
-            <label className="text-xs font-black uppercase text-black block">Nama Toko</label>
-            <input
-              value={settings.storeName}
-              onChange={(e) => setSettings({ ...settings, storeName: e.target.value })}
-              placeholder="Contoh: Toko Sembako Makmur..."
-              className="w-full p-2.5 border-2 border-black bg-white text-black font-bold focus:outline-none focus:bg-zinc-50 rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-xs"
-            />
-          </div>
+        <div className="p-6">
+          <label className="text-xs font-semibold text-slate-600 block mb-1.5">Nama Toko</label>
+          <input
+            value={settings.storeName}
+            onChange={(e) => setSettings({ ...settings, storeName: e.target.value })}
+            placeholder="Contoh: Toko Sembako Makmur"
+            className="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-[#F8F9FE] text-sm font-medium text-[#151D3B] focus:border-[#5B5CE6] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#5B5CE6]/10"
+          />
         </div>
       </div>
 
       {/* Telegram Notification Card */}
-      <div className="border-[3px] border-black bg-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] rounded-none">
-        <div className="border-b-[3px] border-black p-4 bg-zinc-50 flex items-center gap-2.5">
-          <Bell className="h-5 w-5 text-black stroke-[2.5px]" />
+      <div className="rounded-[28px] bg-white border border-slate-200/70 shadow-[0_6px_24px_-6px_rgba(91,92,230,0.08)] overflow-hidden">
+        <div className="px-6 py-4.5 border-b border-slate-100 flex items-center gap-3">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FEF5E7] text-[#D97706]">
+            <Bell className="h-4.5 w-4.5" />
+          </div>
           <div>
-            <h2 className="font-black text-xs uppercase tracking-wider text-black">NOTIFIKASI TELEGRAM</h2>
-            <p className="text-[10px] font-bold text-zinc-500 uppercase mt-0.5">Laporan omzet otomatis & alert stok kritis</p>
+            <h2 className="font-bold text-sm text-[#151D3B]">Notifikasi Telegram</h2>
+            <p className="text-xs text-slate-400">Rekap omzet harian otomatis & alert stok menipis</p>
           </div>
         </div>
-        <div className="p-4 space-y-4">
-          {/* Bot Token */}
-          <div className="space-y-1">
-            <label className="text-xs font-black uppercase text-black block">Bot Token Telegram</label>
+        <div className="p-6 space-y-4">
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-600 block">Bot Token Telegram</label>
             <input
               type="password"
               value={settings.telegramBotToken}
               onChange={(e) => setSettings({ ...settings, telegramBotToken: e.target.value })}
-              placeholder="Contoh: 123456789:ABCdef..."
-              className="w-full p-2.5 border-2 border-black bg-white text-black font-mono font-bold focus:outline-none focus:bg-zinc-50 rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-xs"
+              placeholder="123456789:ABCdef..."
+              className="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-[#F8F9FE] text-xs font-mono text-[#151D3B] focus:border-[#5B5CE6] focus:bg-white focus:outline-none"
             />
-            <p className="text-[10px] font-bold text-zinc-400 uppercase mt-1">
-              Hubungi <span className="font-mono font-black text-black">@BotFather</span> di Telegram untuk membuat bot baru
+            <p className="text-[11px] text-slate-400">
+              Buat bot baru melalui <span className="font-semibold text-[#151D3B]">@BotFather</span> di Telegram.
             </p>
           </div>
 
-          {/* Chat ID */}
-          <div className="space-y-1">
-            <label className="text-xs font-black uppercase text-black block">Telegram Chat ID</label>
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-600 block">Telegram Chat ID</label>
             <input
               value={settings.telegramChatId}
               onChange={(e) => setSettings({ ...settings, telegramChatId: e.target.value })}
-              placeholder="Contoh: -100123456789"
-              className="w-full p-2.5 border-2 border-black bg-white text-black font-mono font-bold focus:outline-none focus:bg-zinc-50 rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-xs"
+              placeholder="-100123456789"
+              className="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-[#F8F9FE] text-xs font-mono text-[#151D3B] focus:border-[#5B5CE6] focus:bg-white focus:outline-none"
             />
-            <p className="text-[10px] font-bold text-zinc-400 uppercase mt-1">
-              Gunakan Chat ID group, channel, atau akun pribadi (dapatkan via <span className="font-mono font-black text-black">@userinfobot</span>)
-            </p>
           </div>
 
-          {/* Test Telegram button */}
-          <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-2.5 border-t border-dashed border-black/10">
-            <button 
+          <div className="pt-2 flex flex-col sm:flex-row sm:items-center gap-3">
+            <button
               type="button"
-              onClick={handleTestTelegram} 
-              disabled={testing || !settings.telegramBotToken || !settings.telegramChatId}
-              className="flex items-center justify-center gap-2 px-4 py-2 border-2 border-black bg-white text-black font-black uppercase text-[10px] tracking-wider rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-zinc-100 active:translate-y-[1px] active:shadow-none transition-all disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
+              onClick={handleTestTelegram}
+              disabled={testing || !botConfigured}
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#EEF0FF] text-[#5B5CE6] hover:bg-[#E0E3FF] font-semibold text-xs disabled:opacity-45 cursor-pointer transition-colors"
             >
-              <Send className="h-4 w-4 stroke-[2px]" />
+              <Send className="h-3.5 w-3.5" />
               {testing ? "Mengirim..." : "Kirim Pesan Tes"}
             </button>
-            <p className="text-[10px] font-bold text-zinc-400 uppercase">
-              Kirim pesan uji coba untuk memastikan integrasi bot berhasil
+            <p className="text-xs text-slate-400">
+              Uji koneksi bot Telegram sebelum menyimpan jadwal.
             </p>
           </div>
         </div>
       </div>
 
-      {/* Schedules and Thresholds Card */}
-      <div className="border-[3px] border-black bg-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] rounded-none">
-        <div className="border-b-[3px] border-black p-4 bg-zinc-50 flex items-center gap-2.5">
-          <Clock className="h-5 w-5 text-black stroke-[2.5px]" />
+      {/* Schedules & Thresholds */}
+      <div className="rounded-[28px] bg-white border border-slate-200/70 shadow-[0_6px_24px_-6px_rgba(91,92,230,0.08)] overflow-hidden">
+        <div className="px-6 py-4.5 border-b border-slate-100 flex items-center gap-3">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E8F8F0] text-[#16A34A]">
+            <Clock className="h-4.5 w-4.5" />
+          </div>
           <div>
-            <h2 className="font-black text-xs uppercase tracking-wider text-black">JADWAL & AMBANG BATAS</h2>
-            <p className="text-[10px] font-bold text-zinc-500 uppercase mt-0.5">Pengaturan waktu rekapitulasi & ambang stok</p>
+            <h2 className="font-bold text-sm text-[#151D3B]">Jadwal & Ambang Batas</h2>
+            <p className="text-xs text-slate-400">Waktu rekap harian & batas minimum stok default</p>
           </div>
         </div>
-        <div className="p-4 space-y-4">
-          {/* Jam Laporan Harian */}
-          <div className="space-y-1">
-            <label className="text-xs font-black uppercase text-black block">Waktu Pengiriman Rekap Harian</label>
+        <div className="p-6 grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-600 block">
+              Waktu Rekap Harian
+            </label>
             <input
               type="time"
               value={settings.dailyReportTime}
               onChange={(e) => setSettings({ ...settings, dailyReportTime: e.target.value })}
-              className="w-full p-2.5 border-2 border-black bg-white text-black font-mono font-bold focus:outline-none focus:bg-zinc-50 rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-xs"
+              className="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-[#F8F9FE] text-sm font-semibold tabular-nums text-[#151D3B] focus:border-[#5B5CE6] focus:bg-white focus:outline-none"
             />
-            <p className="text-[10px] font-bold text-zinc-400 uppercase mt-1">
-              Sistem akan otomatis mengirim rekap penjualan harian ke Telegram setiap jam ini
-            </p>
           </div>
 
-          {/* Ambang Batas Stok Minimum */}
-          <div className="space-y-1">
-            <label className="text-xs font-black uppercase text-black block">Ambang Batas Stok Minimum Default</label>
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-600 block">
+              Ambang Batas Stok Minimum
+            </label>
             <input
               type="number"
               min="0"
               value={settings.lowStockThresholdDefault}
-              onChange={(e) => setSettings({ ...settings, lowStockThresholdDefault: parseFloat(e.target.value) || 0 })}
-              className="w-full p-2.5 border-2 border-black bg-white text-black font-mono font-bold focus:outline-none focus:bg-zinc-50 rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-xs"
+              onChange={(e) =>
+                setSettings({
+                  ...settings,
+                  lowStockThresholdDefault: parseFloat(e.target.value) || 0,
+                })
+              }
+              className="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-[#F8F9FE] text-sm font-semibold tabular-nums text-[#151D3B] focus:border-[#5B5CE6] focus:bg-white focus:outline-none"
             />
-            <p className="text-[10px] font-bold text-zinc-400 uppercase mt-1">
-              Ambang batas default untuk barang baru. Alert dipicu jika stok berada di bawah angka ini.
-            </p>
           </div>
         </div>
       </div>
 
-      {/* Save Settings Button */}
-      <div className="flex justify-end pt-2">
-        <button 
-          onClick={handleSave} 
-          disabled={saving} 
-          className="flex items-center gap-2 px-6 py-3.5 border-[3px] border-black bg-[#1E3FCF] text-white font-black uppercase text-sm rounded-none shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[-1px] hover:translate-y-[-1px] hover:shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer"
+      {/* Save Button */}
+      <div className="flex justify-end">
+        <button
+          onClick={handleSave}
+          disabled={saving}
+          className="inline-flex items-center gap-2 rounded-full bg-[#151D3B] hover:bg-[#1E293B] text-white font-semibold text-sm px-7 py-3.5 shadow-[0_10px_24px_-6px_rgba(21,29,59,0.45)] active:scale-[0.98] transition-all disabled:opacity-50 cursor-pointer"
         >
-          <Save className="h-5 w-5 stroke-[2.5px]" />
+          <Save className="h-4 w-4" />
           {saving ? "Menyimpan..." : "Simpan Pengaturan"}
         </button>
       </div>
-
     </div>
   );
 }

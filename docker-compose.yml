@@ -1,0 +1,40 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: kasirqu-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: kasirqu
+      POSTGRES_PASSWORD: kasirqu_secret_password
+      POSTGRES_DB: kasirqu
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kasirqu -d kasirqu"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.fast
+    container_name: kasirqu-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgresql://kasirqu:kasirqu_secret_password@db:5432/kasirqu?schema=public
+      AUTH_SECRET: kasirqu-local-docker-secret-key-2026-change-in-production
+      NEXTAUTH_SECRET: kasirqu-local-docker-secret-key-2026-change-in-production
+      NEXTAUTH_URL: http://localhost:3000
+      AUTH_TRUST_HOST: "true"
+    volumes:
+      - uploads_data:/app/public/uploads
+
+volumes:
+  postgres_data:
+  uploads_data:

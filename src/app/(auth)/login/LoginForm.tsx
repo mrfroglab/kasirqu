@@ -6,14 +6,14 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { ShoppingCart } from "lucide-react";
+import { ArrowRight, LayoutGrid, Lock, User, Sparkles } from "lucide-react";
 
 const loginSchema = z.object({
   username: z.string().min(1, "Username wajib diisi"),
   password: z.string().min(1, "Password wajib diisi"),
 });
 
-type LoginForm = z.infer<typeof loginSchema>;
+type LoginFormValues = z.infer<typeof loginSchema>;
 
 export default function LoginForm() {
   const router = useRouter();
@@ -27,11 +27,11 @@ export default function LoginForm() {
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm<LoginForm>({
+  } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
   });
 
-  const onSubmit = async (data: LoginForm) => {
+  const onSubmit = async (data: LoginFormValues) => {
     setIsLoading(true);
     setErrorMessage("");
 
@@ -56,77 +56,110 @@ export default function LoginForm() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#F3F4F6] text-black font-sans px-4">
-      <div className="w-full max-w-md border-[3px] border-black bg-white p-6 md:p-8 shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] rounded-none">
-        
-        {/* Header */}
-        <div className="text-center mb-6">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center border-3 border-black bg-[#FFD400] rounded-none shadow-[3px_3px_0px_0px_rgba(0,0,0,1)]">
-            <ShoppingCart className="h-7 w-7 text-black stroke-[2.5px]" />
-          </div>
-          <h1 className="text-2xl font-black uppercase tracking-widest text-black">KASIR SEMBAKO</h1>
-          <p className="text-xs font-bold text-zinc-500 uppercase tracking-wider mt-1.5">Masuk ke Dashboard Kasir</p>
-        </div>
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#EEF2FF] via-[#F5F7FF] to-[#FFFFFF] text-[#151D3B] px-4 py-10 relative overflow-hidden">
+      {/* Soft decorative ambient blobs */}
+      <div className="pointer-events-none absolute -top-24 -right-24 h-80 w-80 rounded-full bg-[#5B5CE6]/10 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-24 -left-24 h-80 w-80 rounded-full bg-[#818CF8]/15 blur-3xl" />
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
-          {/* Error Alert */}
-          {(error || errorMessage) && (
-            <div className="border-2 border-black bg-[#EF4444] text-white p-3 rounded-none font-bold text-xs uppercase tracking-wide shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
-              {errorMessage || "Username atau password salah"}
+      <div className="relative w-full max-w-[420px]">
+        {/* Main Card */}
+        <div className="rounded-[28px] bg-white/95 backdrop-blur-sm border border-slate-200/70 p-7 sm:p-9 shadow-[0_20px_50px_-12px_rgba(91,92,230,0.14)]">
+          {/* App Logo Badge */}
+          <div className="flex items-center justify-between mb-7">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EEF0FF] text-[#5B5CE6] shadow-xs">
+              <LayoutGrid className="h-6 w-6" />
             </div>
-          )}
-
-          {/* Username Input */}
-          <div className="space-y-2">
-            <label htmlFor="username" className="text-xs font-black uppercase text-black tracking-wide block">
-              Username
-            </label>
-            <input
-              id="username"
-              type="text"
-              {...register("username")}
-              placeholder="Masukkan username"
-              disabled={isLoading}
-              className="w-full p-3 border-2 border-black bg-white text-black font-bold focus:outline-none focus:bg-zinc-50 rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-sm"
-              aria-invalid={!!errors.username}
-            />
-            {errors.username && (
-              <p className="text-xs font-black uppercase text-red-600 mt-1">{errors.username.message}</p>
-            )}
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F5F7FF] px-3 py-1 text-xs font-semibold text-[#5B5CE6] border border-[#5B5CE6]/15">
+              <Sparkles className="h-3.5 w-3.5" />
+              KasirQu POS
+            </span>
           </div>
 
-          {/* Password Input */}
-          <div className="space-y-2">
-            <label htmlFor="password" className="text-xs font-black uppercase text-black tracking-wide block">
-              Password
-            </label>
-            <input
-              id="password"
-              type="password"
-              {...register("password")}
-              placeholder="Masukkan password"
-              disabled={isLoading}
-              className="w-full p-3 border-2 border-black bg-white text-black font-bold focus:outline-none focus:bg-zinc-50 rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-sm"
-              aria-invalid={!!errors.password}
-            />
-            {errors.password && (
-              <p className="text-xs font-black uppercase text-red-600 mt-1">{errors.password.message}</p>
-            )}
+          {/* Hero Typography (inspired by reference image 1) */}
+          <div className="mb-7">
+            <h1 className="text-3xl font-extrabold tracking-tight leading-[1.15] text-[#151D3B]">
+              Bisnis Toko,{" "}
+              <span className="text-[#5B5CE6]">Lebih Rapi</span>
+              <br />
+              di Satu Tempat
+            </h1>
+            <p className="text-sm text-slate-500 mt-2.5 leading-relaxed">
+              Pantau omzet harian, kelola stok barang, dan layani transaksi kasir dalam satu dashboard modern.
+            </p>
           </div>
 
-          {/* Submit Button */}
-          <button
-            type="submit"
-            disabled={isLoading}
-            className="w-full py-3 border-[3px] border-black bg-[#1D4ED8] text-white font-black uppercase text-sm rounded-none shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[-1px] hover:translate-y-[-1px] hover:shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
-          >
-            {isLoading ? "MASUK..." : "MASUK KE APLIKASI"}
-          </button>
-        </form>
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            {/* Error Alert */}
+            {(error || errorMessage) && (
+              <div className="rounded-2xl bg-[#FDE8E8] border border-red-200/80 text-[#DC2626] px-4 py-3 text-xs font-semibold">
+                {errorMessage || "Username atau password salah"}
+              </div>
+            )}
 
-        {/* Demo Account Info */}
-        <div className="mt-6 border-2 border-black bg-[#FFD400] text-black font-black uppercase p-2.5 text-[10px] text-center tracking-wider shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] rounded-none">
-          <p>Akun Demo: admin / admin123</p>
+            {/* Username */}
+            <div className="space-y-1.5">
+              <label htmlFor="username" className="text-xs font-semibold text-slate-600 block pl-1">
+                Username
+              </label>
+              <div className="relative">
+                <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  id="username"
+                  type="text"
+                  {...register("username")}
+                  placeholder="Masukkan username"
+                  disabled={isLoading}
+                  className="w-full rounded-2xl border border-slate-200 bg-[#F8F9FE] pl-10 pr-4 py-3 text-sm font-medium text-[#151D3B] placeholder:text-slate-400 focus:border-[#5B5CE6] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#5B5CE6]/10 transition-all"
+                  aria-invalid={!!errors.username}
+                />
+              </div>
+              {errors.username && (
+                <p className="text-xs font-medium text-red-500 pl-1">{errors.username.message}</p>
+              )}
+            </div>
+
+            {/* Password */}
+            <div className="space-y-1.5">
+              <label htmlFor="password" className="text-xs font-semibold text-slate-600 block pl-1">
+                Password
+              </label>
+              <div className="relative">
+                <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  id="password"
+                  type="password"
+                  {...register("password")}
+                  placeholder="Masukkan password"
+                  disabled={isLoading}
+                  className="w-full rounded-2xl border border-slate-200 bg-[#F8F9FE] pl-10 pr-4 py-3 text-sm font-medium text-[#151D3B] placeholder:text-slate-400 focus:border-[#5B5CE6] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#5B5CE6]/10 transition-all"
+                  aria-invalid={!!errors.password}
+                />
+              </div>
+              {errors.password && (
+                <p className="text-xs font-medium text-red-500 pl-1">{errors.password.message}</p>
+              )}
+            </div>
+
+            {/* Dark Navy Pill Submit CTA */}
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="mt-2 w-full flex items-center justify-center gap-2 rounded-full bg-[#151D3B] hover:bg-[#1E293B] text-white font-semibold text-sm py-3.5 px-6 shadow-[0_10px_24px_-6px_rgba(21,29,59,0.45)] active:scale-[0.99] transition-all disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
+            >
+              <span>{isLoading ? "Memproses..." : "Masuk ke Aplikasi"}</span>
+              {!isLoading && <ArrowRight className="h-4 w-4" />}
+            </button>
+          </form>
+
+          {/* Subtle Demo Account Pill */}
+          <div className="mt-6 rounded-2xl bg-[#F5F7FF] border border-[#5B5CE6]/15 px-4 py-3 text-center">
+            <p className="text-xs text-slate-500">
+              Akun default:{" "}
+              <span className="font-bold text-[#5B5CE6]">admin</span>
+              {" / "}
+              <span className="font-bold text-[#151D3B]">admin123</span>
+            </p>
+          </div>
         </div>
       </div>
     </div>

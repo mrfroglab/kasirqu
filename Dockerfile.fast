@@ -1,0 +1,32 @@
+FROM node:20-alpine AS runner
+RUN apk add --no-cache libc6-compat
+WORKDIR /app
+
+ENV NODE_ENV=production
+ENV PORT=3000
+ENV HOSTNAME="0.0.0.0"
+ENV NEXT_TELEMETRY_DISABLED=1
+
+RUN addgroup --system --gid 1001 nodejs && \
+    adduser --system --uid 1001 nextjs && \
+    mkdir -p /app/public/uploads && \
+    chown -R nextjs:nodejs /app
+
+COPY --chown=nextjs:nodejs public ./public
+COPY --chown=nextjs:nodejs .next/standalone ./
+COPY --chown=nextjs:nodejs .next/static ./.next/static
+COPY --chown=nextjs:nodejs prisma/migrations ./prisma/migrations
+COPY --chown=nextjs:nodejs prisma/init-db.mjs ./prisma/init-db.mjs
+
+# Rewrite Windows-generated Turbopack external module symlinks to container /app/node_modules paths
+RUN for link in $(find /app/.next/node_modules -type l 2>/dev/null); do \
+      target=$(readlink "$link"); \
+      new_target="/app/node_modules/${target#*node_modules/}"; \
+      ln -sfn "$new_target" "$link"; \
+    done
+
+USER nextjs
+
+EXPOSE 3000
+
+CMD ["sh", "-c", "node prisma/init-db.mjs && node server.js"]
