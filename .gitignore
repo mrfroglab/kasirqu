@@ -42,3 +42,9 @@ next-env.d.ts
 
 # local dev logs
 dev.log
+
+# nested / legacy dependencies & caches
+node_modules/
+vendor/
+frontend/dist/
+.phpunit.result.cache
