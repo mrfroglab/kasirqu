@@ -174,7 +174,7 @@ export default function BonPage() {
 
         <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
           <DialogTrigger asChild>
-            <button className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#151D3B] hover:bg-[#1E293B] text-white font-semibold text-xs shadow-md transition-all cursor-pointer">
+            <button className="inline-flex min-h-[44px] items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#151D3B] hover:bg-[#1E293B] text-white font-semibold text-xs shadow-md transition-all">
               <Plus className="h-4 w-4" />
               Catat Bon Baru
             </button>
@@ -347,25 +347,25 @@ export default function BonPage() {
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <p className="font-bold text-sm text-[#151D3B]">{debt.customerName}</p>
-                          <p className="text-xs text-slate-400">{debt.customerPhone || "Tanpa No. HP"}</p>
+                          <p className="text-xs text-slate-500">{debt.customerPhone || "Tanpa No. HP"}</p>
                         </div>
                         {statusBadge(debt.status)}
                       </div>
                       <div className="grid grid-cols-3 gap-2 py-2.5 px-3 rounded-xl bg-white text-center">
                         <div>
-                          <p className="text-[10px] text-slate-400">Total</p>
+                          <p className="text-[10px] text-slate-500">Total</p>
                           <p className="text-xs font-semibold text-slate-700 tabular-nums">
                             {formatRupiah(Number(debt.amount))}
                           </p>
                         </div>
                         <div>
-                          <p className="text-[10px] text-slate-400">Dibayar</p>
+                          <p className="text-[10px] text-slate-500">Dibayar</p>
                           <p className="text-xs font-semibold text-[#16A34A] tabular-nums">
                             {formatRupiah(Number(debt.paidAmount || 0))}
                           </p>
                         </div>
                         <div>
-                          <p className="text-[10px] text-slate-400">Sisa</p>
+                          <p className="text-[10px] text-slate-500">Sisa</p>
                           <p
                             className={cn(
                               "text-xs font-bold tabular-nums",
@@ -376,8 +376,8 @@ export default function BonPage() {
                           </p>
                         </div>
                       </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] text-slate-400">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] text-slate-500">
                           {formatDateTime(debt.createdAt)}
                         </span>
                         {debt.status !== "PAID" && (
@@ -387,7 +387,7 @@ export default function BonPage() {
                               setPaymentAmount("");
                               setIsPayOpen(true);
                             }}
-                            className="px-4 py-1.5 rounded-full bg-[#5B5CE6] text-white font-semibold text-xs cursor-pointer"
+                            className="min-h-[44px] px-5 py-2 rounded-full bg-[#5B5CE6] text-white font-semibold text-xs"
                           >
                             Bayar
                           </button>
@@ -417,8 +417,8 @@ export default function BonPage() {
                       <tr key={debt.id} className="hover:bg-[#F8F9FE]/70 transition-colors">
                         <td className="py-3.5 px-6">
                           <p className="font-semibold text-sm text-[#151D3B]">{debt.customerName}</p>
-                          <p className="text-xs text-slate-400">
-                            {debt.customerPhone || debt.transaction?.invoiceNumber || "—"}
+                          <p className="text-xs text-slate-500">
+                            {debt.customerPhone || debt.transaction?.invoiceNumber || "-"}
                           </p>
                         </td>
                         <td className="py-3.5 px-4 text-xs font-semibold text-slate-600 text-right tabular-nums">
@@ -433,7 +433,7 @@ export default function BonPage() {
                           </span>
                         </td>
                         <td className="py-3.5 px-4">{statusBadge(debt.status)}</td>
-                        <td className="py-3.5 px-4 text-xs text-slate-400 text-right tabular-nums">
+                        <td className="py-3.5 px-4 text-xs text-slate-500 text-right tabular-nums">
                           {formatDateTime(debt.createdAt)}
                         </td>
                         <td className="py-3.5 px-6 text-right">

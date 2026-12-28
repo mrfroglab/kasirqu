@@ -222,21 +222,21 @@ export default function SettingsPage() {
           </span>
         </div>
 
-        {/* 3-Column Stats Strip (Reference Image 1) */}
-        <div className="grid grid-cols-3 gap-3 mt-6 pt-5 border-t border-white/10">
-          <div className="rounded-2xl bg-white/8 px-4 py-3 text-center">
-            <p className="text-lg font-extrabold tabular-nums">
+        {/* 3-Column Stats Strip */}
+        <div className="grid grid-cols-3 gap-2.5 sm:gap-3 mt-6 pt-5 border-t border-white/10">
+          <div className="rounded-2xl bg-white/8 px-2.5 sm:px-4 py-3 text-center min-w-0">
+            <p className="text-base sm:text-lg font-extrabold tabular-nums truncate">
               {settings.lowStockThresholdDefault}
             </p>
-            <p className="text-[11px] text-slate-300 mt-0.5">Min. Stok Default</p>
+            <p className="text-[11px] text-slate-300 mt-0.5 truncate">Min. Stok</p>
           </div>
-          <div className="rounded-2xl bg-white/8 px-4 py-3 text-center">
-            <p className="text-lg font-extrabold tabular-nums">{settings.dailyReportTime}</p>
-            <p className="text-[11px] text-slate-300 mt-0.5">Jam Rekap</p>
+          <div className="rounded-2xl bg-white/8 px-2.5 sm:px-4 py-3 text-center min-w-0">
+            <p className="text-base sm:text-lg font-extrabold tabular-nums truncate">{settings.dailyReportTime}</p>
+            <p className="text-[11px] text-slate-300 mt-0.5 truncate">Jam Rekap</p>
           </div>
-          <div className="rounded-2xl bg-white/8 px-4 py-3 text-center">
-            <p className="text-lg font-extrabold">{botConfigured ? "Aktif" : "Off"}</p>
-            <p className="text-[11px] text-slate-300 mt-0.5">Bot Telegram</p>
+          <div className="rounded-2xl bg-white/8 px-2.5 sm:px-4 py-3 text-center min-w-0">
+            <p className="text-base sm:text-lg font-extrabold truncate">{botConfigured ? "Aktif" : "Off"}</p>
+            <p className="text-[11px] text-slate-300 mt-0.5 truncate">Telegram</p>
           </div>
         </div>
       </div>
@@ -249,7 +249,7 @@ export default function SettingsPage() {
           </div>
           <div>
             <h2 className="font-bold text-sm text-[#151D3B]">Informasi Toko</h2>
-            <p className="text-xs text-slate-400">Nama toko yang ditampilkan pada struk & laporan</p>
+            <p className="text-xs text-slate-500">Nama toko yang ditampilkan pada struk & laporan</p>
           </div>
         </div>
         <div className="p-6 space-y-4">
@@ -302,7 +302,7 @@ export default function SettingsPage() {
           </div>
           <div>
             <h2 className="font-bold text-sm text-[#151D3B]">Printer Thermal Lokal</h2>
-            <p className="text-xs text-slate-400">Browser Print, USB/Driver OS (CUPS/Windows), atau LAN TCP 9100</p>
+            <p className="text-xs text-slate-500">Browser Print, USB/Driver OS (CUPS/Windows), atau LAN TCP 9100</p>
           </div>
         </div>
         <div className="p-6 space-y-5">
@@ -325,7 +325,7 @@ export default function SettingsPage() {
                   }`}
                 >
                   <p className="text-xs font-bold">{m.label}</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">{m.desc}</p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">{m.desc}</p>
                 </button>
               ))}
             </div>
@@ -339,7 +339,7 @@ export default function SettingsPage() {
                   type="button"
                   onClick={handleDetectPrinters}
                   disabled={detectingPrinters}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-slate-200 text-xs font-semibold text-[#5B5CE6] hover:bg-[#EEF0FF] cursor-pointer disabled:opacity-50"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-slate-200 text-xs font-semibold text-[#5B5CE6] hover:bg-[#EEF0FF] disabled:opacity-50"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${detectingPrinters ? "animate-spin" : ""}`} />
                   {detectingPrinters ? "Mendeteksi..." : "Deteksi Printer"}
@@ -400,7 +400,7 @@ export default function SettingsPage() {
                     key={w}
                     type="button"
                     onClick={() => setSettings({ ...settings, printerPaperWidth: w })}
-                    className={`px-4 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
+                    className={`min-h-[44px] px-5 py-2 rounded-full text-xs font-semibold transition-colors ${
                       settings.printerPaperWidth === w
                         ? "bg-[#151D3B] text-white"
                         : "text-slate-600 hover:text-[#151D3B]"
@@ -448,7 +448,7 @@ export default function SettingsPage() {
               type="button"
               onClick={handleTestPrinter}
               disabled={testingPrinter}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#EEF0FF] text-[#5B5CE6] hover:bg-[#E0E3FF] font-semibold text-xs disabled:opacity-45 cursor-pointer transition-colors"
+              className="inline-flex min-h-[44px] items-center gap-2 px-5 py-2.5 rounded-full bg-[#EEF0FF] text-[#5B5CE6] hover:bg-[#E0E3FF] font-semibold text-xs disabled:opacity-45 transition-colors"
             >
               <Printer className="h-3.5 w-3.5" />
               {testingPrinter ? "Mengirim Tes..." : "Tes Cetak Printer"}
@@ -465,7 +465,7 @@ export default function SettingsPage() {
           </div>
           <div>
             <h2 className="font-bold text-sm text-[#151D3B]">Notifikasi Telegram</h2>
-            <p className="text-xs text-slate-400">Rekap omzet harian otomatis & alert stok menipis</p>
+            <p className="text-xs text-slate-500">Rekap omzet harian otomatis & alert stok menipis</p>
           </div>
         </div>
         <div className="p-6 space-y-4">
@@ -478,7 +478,7 @@ export default function SettingsPage() {
               placeholder="123456789:ABCdef..."
               className="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-[#F8F9FE] text-xs font-mono text-[#151D3B] focus:border-[#5B5CE6] focus:bg-white focus:outline-none"
             />
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-slate-500">
               Buat bot baru melalui <span className="font-semibold text-[#151D3B]">@BotFather</span> di Telegram.
             </p>
           </div>
@@ -498,21 +498,21 @@ export default function SettingsPage() {
               type="button"
               onClick={handleTestTelegram}
               disabled={testing || !botConfigured}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#EEF0FF] text-[#5B5CE6] hover:bg-[#E0E3FF] font-semibold text-xs disabled:opacity-45 cursor-pointer transition-colors"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#EEF0FF] text-[#5B5CE6] hover:bg-[#E0E3FF] font-semibold text-xs disabled:opacity-45 transition-colors"
             >
-              <Send className="h-3.5 w-3.5" />
+              <Send className="h-3.5 w-3.5" aria-hidden="true" />
               {testing ? "Mengirim..." : "Kirim Pesan Tes"}
             </button>
             <button
               type="button"
               onClick={handleSendDailyReport}
               disabled={sendingReport || !botConfigured}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#151D3B] text-white hover:bg-[#1E293B] font-semibold text-xs disabled:opacity-45 cursor-pointer transition-colors"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#151D3B] text-white hover:bg-[#1E293B] font-semibold text-xs disabled:opacity-45 transition-colors"
             >
-              <FileText className="h-3.5 w-3.5" />
+              <FileText className="h-3.5 w-3.5" aria-hidden="true" />
               {sendingReport ? "Mengirim Rekap..." : "Kirim Rekap Hari Ini Sekarang"}
             </button>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-500">
               Uji koneksi bot Telegram atau kirim rekap manual.
             </p>
           </div>
@@ -527,7 +527,7 @@ export default function SettingsPage() {
           </div>
           <div>
             <h2 className="font-bold text-sm text-[#151D3B]">Jadwal & Ambang Batas</h2>
-            <p className="text-xs text-slate-400">Waktu rekap harian & batas minimum stok default</p>
+            <p className="text-xs text-slate-500">Waktu rekap harian & batas minimum stok default</p>
           </div>
         </div>
         <div className="p-6 grid gap-4 sm:grid-cols-2">
@@ -568,7 +568,7 @@ export default function SettingsPage() {
         <button
           onClick={handleSave}
           disabled={saving}
-          className="inline-flex items-center gap-2 rounded-full bg-[#151D3B] hover:bg-[#1E293B] text-white font-semibold text-sm px-7 py-3.5 shadow-[0_10px_24px_-6px_rgba(21,29,59,0.45)] active:scale-[0.98] transition-all disabled:opacity-50 cursor-pointer"
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#151D3B] hover:bg-[#1E293B] text-white font-semibold text-sm px-7 py-3.5 shadow-[0_10px_24px_-6px_rgba(21,29,59,0.45)] active:scale-[0.98] transition-all disabled:opacity-50"
         >
           <Save className="h-4 w-4" />
           {saving ? "Menyimpan..." : "Simpan Pengaturan"}

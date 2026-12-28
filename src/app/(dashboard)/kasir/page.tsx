@@ -174,6 +174,7 @@ export default function KasirPage() {
       if (e.key === "Escape") {
         setIsPaymentOpen(false);
         setIsReceiptOpen(false);
+        setMobileCartOpen(false);
       }
       if ((e.ctrlKey || e.metaKey) && e.key === "k") {
         e.preventDefault();
@@ -445,7 +446,7 @@ export default function KasirPage() {
         }
         toast.success(data.message || "Struk berhasil dicetak ke printer thermal");
       } catch (err: any) {
-        toast.error(`${err.message || "Printer thermal gagal"} — membuka cetak browser`);
+        toast.error(`${err.message || "Printer thermal gagal"}: membuka cetak browser`);
         window.print();
       }
       return;
@@ -468,48 +469,49 @@ export default function KasirPage() {
   }
 
   return (
-    <div className="flex flex-col xl:flex-row gap-6 h-auto xl:h-[calc(100vh-4.5rem)] overflow-visible xl:overflow-hidden pb-16 xl:pb-0">
+    <div className="flex flex-col xl:flex-row gap-6 h-auto xl:h-[calc(100dvh-4.5rem)] overflow-visible xl:overflow-hidden pb-20 xl:pb-0">
       {/* Left: Product Catalog */}
       <div className="flex-1 flex flex-col gap-4 min-w-0">
         {/* Top Search Bar + Scanner Toolbar */}
         <div className="flex flex-col sm:flex-row gap-2.5">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-4 top-1/2 z-10 h-4.5 w-4.5 -translate-y-1/2 text-slate-400" />
+          <div className="relative flex-1 min-w-0">
+            <Search className="pointer-events-none absolute left-4 top-1/2 z-10 h-4.5 w-4.5 -translate-y-1/2 text-slate-500" aria-hidden="true" />
             <input
               ref={searchRef}
               type="text"
+              aria-label="Cari produk atau scan barcode"
               placeholder="Cari produk atau scan barcode... (Ctrl+K)"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-white border border-slate-200/80 text-sm font-medium text-[#151D3B] placeholder:text-slate-400 shadow-[0_4px_16px_-4px_rgba(91,92,230,0.06)] focus:border-[#5B5CE6] focus:outline-none focus:ring-4 focus:ring-[#5B5CE6]/10 transition-all"
+              className="w-full min-h-[44px] pl-11 pr-4 py-3 rounded-2xl bg-white border border-slate-200/80 text-sm font-medium text-[#151D3B] placeholder:text-slate-400 shadow-[0_4px_16px_-4px_rgba(91,92,230,0.06)] focus:border-[#5B5CE6] focus:outline-none focus:ring-4 focus:ring-[#5B5CE6]/10 transition-all"
               autoFocus
             />
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setIsWebcamOpen(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-3 rounded-2xl bg-white border border-slate-200/80 text-xs font-semibold text-[#151D3B] hover:bg-[#EEF0FF] hover:text-[#5B5CE6] hover:border-[#5B5CE6]/30 shadow-[0_4px_16px_-4px_rgba(91,92,230,0.06)] transition-all cursor-pointer whitespace-nowrap"
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl bg-white border border-slate-200/80 text-xs font-semibold text-[#151D3B] hover:bg-[#EEF0FF] hover:text-[#5B5CE6] hover:border-[#5B5CE6]/30 shadow-[0_4px_16px_-4px_rgba(91,92,230,0.06)] transition-all whitespace-nowrap"
             >
-              <Camera className="h-4 w-4 text-[#5B5CE6]" />
+              <Camera className="h-4 w-4 text-[#5B5CE6]" aria-hidden="true" />
               Webcam
             </button>
             <button
               type="button"
               onClick={() => setIsMobileScannerOpen(true)}
-              className="relative inline-flex items-center gap-1.5 px-4 py-3 rounded-2xl bg-white border border-slate-200/80 text-xs font-semibold text-[#151D3B] hover:bg-[#EEF0FF] hover:text-[#5B5CE6] hover:border-[#5B5CE6]/30 shadow-[0_4px_16px_-4px_rgba(91,92,230,0.06)] transition-all cursor-pointer whitespace-nowrap"
+              className="relative inline-flex min-h-[44px] items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl bg-white border border-slate-200/80 text-xs font-semibold text-[#151D3B] hover:bg-[#EEF0FF] hover:text-[#5B5CE6] hover:border-[#5B5CE6]/30 shadow-[0_4px_16px_-4px_rgba(91,92,230,0.06)] transition-all whitespace-nowrap"
             >
-              <Smartphone className="h-4 w-4 text-[#5B5CE6]" />
+              <Smartphone className="h-4 w-4 text-[#5B5CE6]" aria-hidden="true" />
               Scan HP
               {mobileConnected && (
-                <span className="h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-emerald-200" title="HP Terhubung" />
+                <span className="h-2 w-2 rounded-full bg-emerald-500" title="HP Terhubung" aria-label="HP Terhubung" />
               )}
             </button>
             <span
-              className="hidden 2xl:inline-flex items-center gap-1.5 px-3 py-3 rounded-2xl bg-[#ECF8F2] text-emerald-700 text-[11px] font-semibold whitespace-nowrap"
+              className="hidden 2xl:inline-flex min-h-[44px] items-center gap-1.5 px-3 py-2.5 rounded-2xl bg-[#ECF8F2] text-emerald-700 text-[11px] font-semibold whitespace-nowrap"
               title="USB / Bluetooth HID Scanner siap digunakan"
             >
-              <ScanBarcode className="h-3.5 w-3.5" />
+              <ScanBarcode className="h-3.5 w-3.5" aria-hidden="true" />
               USB Siap
             </span>
           </div>
@@ -520,7 +522,7 @@ export default function KasirPage() {
           <button
             onClick={() => setCategoryFilter("all")}
             className={cn(
-              "px-4 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap",
+              "min-h-[40px] px-4 py-2 rounded-full text-xs font-semibold transition-all whitespace-nowrap",
               categoryFilter === "all"
                 ? "bg-[#5B5CE6] text-white shadow-[0_6px_16px_-4px_rgba(91,92,230,0.45)]"
                 : "bg-white text-slate-600 border border-slate-200/80 hover:bg-[#EEF0FF] hover:text-[#5B5CE6]"
@@ -533,7 +535,7 @@ export default function KasirPage() {
               key={cat.id}
               onClick={() => setCategoryFilter(cat.name)}
               className={cn(
-                "px-4 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap",
+                "min-h-[40px] px-4 py-2 rounded-full text-xs font-semibold transition-all whitespace-nowrap",
                 categoryFilter === cat.name
                   ? "bg-[#5B5CE6] text-white shadow-[0_6px_16px_-4px_rgba(91,92,230,0.45)]"
                   : "bg-white text-slate-600 border border-slate-200/80 hover:bg-[#EEF0FF] hover:text-[#5B5CE6]"
@@ -584,6 +586,8 @@ export default function KasirPage() {
                       <img
                         src={product.imageUrl}
                         alt={product.name}
+                        width={200}
+                        height={112}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       />
                     ) : (
@@ -603,8 +607,8 @@ export default function KasirPage() {
                           isOut
                             ? "text-[#EF4444]"
                             : isLowStock
-                              ? "text-amber-600"
-                              : "text-slate-400"
+                              ? "text-amber-700"
+                              : "text-slate-500"
                         )}
                       >
                         {isOut ? "Stok habis" : `${product.stock} ${product.unit}`}
@@ -638,9 +642,9 @@ export default function KasirPage() {
             <button
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
               disabled={currentPage === 1}
-              className="inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-[#F5F7FF] disabled:opacity-40 cursor-pointer"
+              className="inline-flex min-h-[40px] items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-[#F5F7FF] disabled:opacity-40"
             >
-              <ChevronLeft className="h-4 w-4" />
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               Prev
             </button>
             <div className="flex gap-1.5">
@@ -651,10 +655,10 @@ export default function KasirPage() {
                     key={pageNum}
                     onClick={() => setCurrentPage(pageNum)}
                     className={cn(
-                      "h-8 w-8 rounded-full text-xs font-bold transition-all cursor-pointer",
+                      "min-h-[40px] min-w-[40px] rounded-full text-xs font-bold transition-all",
                       currentPage === pageNum
                         ? "bg-[#5B5CE6] text-white shadow-sm"
-                        : "text-slate-500 hover:bg-[#F5F7FF]"
+                        : "text-slate-600 hover:bg-[#F5F7FF]"
                     )}
                   >
                     {pageNum}
@@ -665,21 +669,21 @@ export default function KasirPage() {
             <button
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
               disabled={currentPage === totalPages}
-              className="inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-[#F5F7FF] disabled:opacity-40 cursor-pointer"
+              className="inline-flex min-h-[40px] items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-[#F5F7FF] disabled:opacity-40"
             >
               Next
-              <ChevronRight className="h-4 w-4" />
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         )}
       </div>
 
-      {/* Mobile Floating Cart Pill */}
+      {/* Mobile/Tablet Floating Cart Pill */}
       {cart.length > 0 && (
-        <div className="fixed bottom-20 left-4 right-4 z-30 xl:hidden">
+        <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-5 left-4 md:left-[268px] right-4 md:right-6 z-30 xl:hidden">
           <button
             onClick={() => setMobileCartOpen(true)}
-            className="w-full flex items-center justify-between px-5 py-3.5 rounded-2xl bg-[#111827] text-white font-semibold text-sm shadow-[0_12px_28px_-6px_rgba(17,24,39,0.5)] active:scale-[0.99] transition-transform"
+            className="w-full min-h-[48px] flex items-center justify-between px-5 py-3.5 rounded-2xl bg-[#111827] text-white font-semibold text-sm shadow-[0_12px_28px_-6px_rgba(17,24,39,0.5)] active:scale-[0.99] transition-transform"
           >
             <div className="flex items-center gap-2.5">
               <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-[#5B5CE6] px-1.5 text-xs font-bold">
@@ -701,19 +705,19 @@ export default function KasirPage() {
         />
       )}
 
-      {/* Right: Cart Panel — Directly inspired by Reference Image 2 */}
+      {/* Right: Cart Panel */}
       <div
         className={cn(
-          "w-full xl:w-[410px] flex flex-col bg-[#F8F8FA] xl:bg-white rounded-t-[32px] xl:rounded-[30px] border border-slate-200/80 shadow-[0_12px_40px_-10px_rgba(21,29,59,0.12)] h-[86vh] xl:h-full overflow-hidden transition-transform duration-200",
+          "w-full xl:w-[410px] flex flex-col bg-[#F8F8FA] xl:bg-white rounded-t-[32px] xl:rounded-[30px] border border-slate-200/80 shadow-[0_12px_40px_-10px_rgba(21,29,59,0.12)] h-[86dvh] pb-[env(safe-area-inset-bottom)] xl:pb-0 xl:h-full overflow-hidden transition-transform duration-200",
           "fixed inset-x-0 bottom-0 z-50 xl:static xl:z-auto",
           mobileCartOpen ? "translate-y-0" : "translate-y-full xl:translate-y-0"
         )}
       >
-        {/* Cart Header (Image 2: "cart  4 items" + "×") */}
+        {/* Cart Header */}
         <div className="px-6 pt-5 pb-3 flex items-center justify-between shrink-0 bg-white">
           <div className="flex items-baseline gap-2.5">
             <h2 className="text-xl font-bold tracking-tight text-[#111827]">Keranjang</h2>
-            <span className="text-sm font-medium text-slate-400">
+            <span className="text-sm font-medium text-slate-500">
               {totalItems} item
             </span>
           </div>
@@ -722,17 +726,17 @@ export default function KasirPage() {
               <button
                 onClick={() => setCart([])}
                 title="Kosongkan keranjang"
-                className="px-2.5 py-1 rounded-full text-xs font-semibold text-slate-400 hover:bg-[#FDE8E8] hover:text-[#EF4444] transition-colors cursor-pointer"
+                className="min-h-[36px] px-2.5 py-1 rounded-full text-xs font-semibold text-slate-500 hover:bg-[#FDE8E8] hover:text-[#EF4444] transition-colors"
               >
                 Hapus semua
               </button>
             )}
             <button
               onClick={() => setMobileCartOpen(false)}
-              className="xl:hidden flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200"
+              className="xl:hidden flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200"
               aria-label="Tutup keranjang"
             >
-              <X className="h-4 w-4" />
+              <X className="h-5 w-5" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -780,6 +784,8 @@ export default function KasirPage() {
                           <img
                             src={item.imageUrl}
                             alt={item.name}
+                            width={64}
+                            height={64}
                             className="w-full h-full object-cover"
                           />
                         ) : (
@@ -815,20 +821,20 @@ export default function KasirPage() {
                           <div className="inline-flex items-center rounded-xl bg-[#F3F4F6] px-1 py-0.5">
                             <button
                               onClick={() => updateQuantity(item.productId, item.quantity - 1)}
-                              className="flex h-6 w-6 items-center justify-center rounded-lg text-[#111827] hover:bg-white transition-colors cursor-pointer"
+                              className="flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-lg text-[#111827] hover:bg-white transition-colors"
                               aria-label="Kurangi jumlah"
                             >
-                              <Minus className="h-3 w-3" />
+                              <Minus className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
                             <span className="w-7 text-center text-xs font-bold text-[#111827] tabular-nums">
                               {item.quantity}
                             </span>
                             <button
                               onClick={() => updateQuantity(item.productId, item.quantity + 1)}
-                              className="flex h-6 w-6 items-center justify-center rounded-lg text-[#111827] hover:bg-white transition-colors cursor-pointer"
+                              className="flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-lg text-[#111827] hover:bg-white transition-colors"
                               aria-label="Tambah jumlah"
                             >
-                              <Plus className="h-3 w-3" />
+                              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
                           </div>
 
@@ -1143,6 +1149,7 @@ export default function KasirPage() {
       <MobileScannerModal
         open={isMobileScannerOpen}
         onOpenChange={setIsMobileScannerOpen}
+        onSessionChange={(sid) => setScannerSessionId(sid)}
       />
     </div>
   );

@@ -68,19 +68,32 @@ export default function LaporanPage() {
   const [range, setRange] = useState("daily");
   const [summary, setSummary] = useState<SummaryData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
   const [voidReason, setVoidReason] = useState("");
   const [isVoidOpen, setIsVoidOpen] = useState(false);
   const [isVoiding, setIsVoiding] = useState(false);
 
-  useEffect(() => {
+  const loadSummary = () => {
     setLoading(true);
+    setFetchError(null);
     fetch(`/api/reports/summary?range=${range}`)
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error("Gagal memuat laporan");
+        return r.json();
+      })
       .then((summaryData) => {
         setSummary(summaryData);
       })
+      .catch((err) => {
+        setFetchError(err instanceof Error ? err.message : "Gagal memuat laporan");
+      })
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadSummary();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [range]);
 
   const handleVoid = async () => {
@@ -155,6 +168,22 @@ export default function LaporanPage() {
         <div className="rounded-full bg-white px-6 py-3 text-sm font-semibold text-[#5B5CE6] shadow-md border border-slate-200/70">
           Memuat data laporan...
         </div>
+      </div>
+    );
+  }
+
+  if (fetchError && !summary) {
+    return (
+      <div className="rounded-[28px] bg-white border border-slate-200/70 p-8 text-center space-y-3 shadow-[0_6px_24px_-6px_rgba(91,92,230,0.08)]">
+        <h2 className="text-base font-bold text-[#151D3B]">Gagal Memuat Laporan</h2>
+        <p className="text-xs text-slate-500">{fetchError}</p>
+        <button
+          type="button"
+          onClick={loadSummary}
+          className="min-h-[44px] px-6 rounded-full bg-[#151D3B] hover:bg-[#1E293B] text-white text-xs font-semibold transition-colors"
+        >
+          Coba Lagi
+        </button>
       </div>
     );
   }
@@ -381,111 +410,203 @@ export default function LaporanPage() {
 
         <div className="overflow-x-auto">
           {!summary?.recentTransactions || summary.recentTransactions.length === 0 ? (
-            <div className="text-center py-14 text-slate-400 text-sm">
+            <div className="text-center py-14 text-slate-500 text-sm">
               Belum ada transaksi pada periode ini
             </div>
           ) : (
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-100 bg-[#F8F9FE]">
-                  <th className="py-3.5 px-6 text-xs font-semibold text-slate-500">Invoice</th>
-                  <th className="py-3.5 px-4 text-xs font-semibold text-slate-500">Item</th>
-                  <th className="py-3.5 px-4 text-xs font-semibold text-slate-500 text-right">Total</th>
-                  <th className="py-3.5 px-4 text-xs font-semibold text-slate-500 text-center">Status</th>
-                  <th className="py-3.5 px-4 text-xs font-semibold text-slate-500 text-right">Waktu</th>
-                  <th className="py-3.5 px-6 text-xs font-semibold text-slate-500 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
+            <>
+              {/* Mobile stacked cards */}
+              <div className="grid grid-cols-1 gap-3 p-4 md:hidden">
                 {summary.recentTransactions.map((tx) => (
-                  <tr key={tx.id} className="hover:bg-[#F8F9FE]/70 transition-colors">
-                    <td className="py-3.5 px-6 text-xs font-bold text-[#151D3B] tabular-nums">
-                      {tx.invoiceNumber}
-                    </td>
-                    <td className="py-3.5 px-4 text-xs text-slate-500">
-                      {tx.items?.slice(0, 2).map((i) => i.product?.name || "?").join(", ") || "—"}
-                      {tx.items?.length > 2 && ` +${tx.items.length - 2}`}
-                    </td>
-                    <td className="py-3.5 px-4 text-sm font-bold text-[#151D3B] text-right tabular-nums">
-                      {formatRupiah(tx.total)}
-                    </td>
-                    <td className="py-3.5 px-4 text-center">
+                  <div key={tx.id} className="rounded-2xl bg-[#F8F9FE] p-4 space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-[#151D3B] tabular-nums">
+                          {tx.invoiceNumber}
+                        </p>
+                        <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+                          {tx.items?.slice(0, 2).map((i) => i.product?.name || "?").join(", ") || "-"}
+                          {tx.items?.length > 2 && ` +${tx.items.length - 2}`}
+                        </p>
+                      </div>
                       {tx.status === "COMPLETED" ? (
-                        <span className="inline-flex rounded-full bg-[#E8F8F0] text-[#16A34A] px-2.5 py-1 font-semibold text-xs">
+                        <span className="inline-flex shrink-0 rounded-full bg-[#E8F8F0] text-[#16A34A] px-2.5 py-1 font-semibold text-xs">
                           Selesai
                         </span>
                       ) : (
-                        <span className="inline-flex rounded-full bg-[#FDE8E8] text-[#EF4444] px-2.5 py-1 font-semibold text-xs">
+                        <span className="inline-flex shrink-0 rounded-full bg-[#FDE8E8] text-[#EF4444] px-2.5 py-1 font-semibold text-xs">
                           Void
                         </span>
                       )}
-                    </td>
-                    <td className="py-3.5 px-4 text-xs text-slate-400 text-right tabular-nums">
-                      {formatDateTime(tx.createdAt)}
-                    </td>
-                    <td className="py-3.5 px-6 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <Dialog>
-                          <DialogTrigger asChild>
-                            <button
-                              onClick={() => setSelectedTx(tx)}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#F5F7FF] text-[#5B5CE6] hover:bg-[#EEF0FF] font-semibold text-xs cursor-pointer"
-                            >
-                              <Eye className="h-3.5 w-3.5" />
-                              Detail
-                            </button>
-                          </DialogTrigger>
-                          <DialogContent className="rounded-3xl border border-slate-200/80 bg-white shadow-2xl text-[#151D3B] max-w-md">
-                            <DialogHeader>
-                              <DialogTitle className="font-bold text-base text-[#151D3B]">
-                                Detail {tx.invoiceNumber}
-                              </DialogTitle>
-                            </DialogHeader>
-                            <div className="space-y-2.5 pt-1 text-xs">
-                              {tx.items?.map((item) => (
-                                <div key={item.id} className="flex justify-between">
-                                  <span className="font-medium text-[#151D3B]">
-                                    {item.product?.name || "?"} ×{item.quantity}
-                                  </span>
-                                  <span className="font-bold tabular-nums">
-                                    {formatRupiah(item.subtotal)}
-                                  </span>
-                                </div>
-                              ))}
-                              <div className="border-t border-slate-100 my-2" />
-                              <div className="flex justify-between font-bold text-sm text-[#151D3B]">
-                                <span>Total</span>
-                                <span className="text-[#5B5CE6] tabular-nums">
-                                  {formatRupiah(tx.total)}
+                    </div>
+                    <div className="flex items-center justify-between text-xs pt-1">
+                      <span className="text-slate-500">{formatDateTime(tx.createdAt)}</span>
+                      <span className="text-sm font-bold text-[#151D3B] tabular-nums">
+                        {formatRupiah(tx.total)}
+                      </span>
+                    </div>
+                    <div className="flex justify-end gap-2 pt-1">
+                      <Dialog>
+                        <DialogTrigger asChild>
+                          <button
+                            onClick={() => setSelectedTx(tx)}
+                            className="inline-flex min-h-[40px] items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-slate-200 text-[#5B5CE6] font-semibold text-xs"
+                          >
+                            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                            Detail
+                          </button>
+                        </DialogTrigger>
+                        <DialogContent className="rounded-3xl border border-slate-200/80 bg-white shadow-2xl text-[#151D3B] max-w-md">
+                          <DialogHeader>
+                            <DialogTitle className="font-bold text-base text-[#151D3B]">
+                              Detail {tx.invoiceNumber}
+                            </DialogTitle>
+                          </DialogHeader>
+                          <div className="space-y-2.5 pt-1 text-xs">
+                            {tx.items?.map((item) => (
+                              <div key={item.id} className="flex justify-between gap-2">
+                                <span className="font-medium text-[#151D3B]">
+                                  {item.product?.name || "?"} x{item.quantity}
+                                </span>
+                                <span className="font-bold tabular-nums shrink-0">
+                                  {formatRupiah(item.subtotal)}
                                 </span>
                               </div>
-                              {tx.status === "VOID" && (
-                                <div className="rounded-2xl bg-[#FDE8E8] p-3 text-xs text-[#EF4444] font-semibold">
-                                  Alasan Void: {tx.voidReason}
-                                </div>
-                              )}
+                            ))}
+                            <div className="border-t border-slate-100 my-2" />
+                            <div className="flex justify-between font-bold text-sm text-[#151D3B]">
+                              <span>Total</span>
+                              <span className="text-[#5B5CE6] tabular-nums">
+                                {formatRupiah(tx.total)}
+                              </span>
                             </div>
-                          </DialogContent>
-                        </Dialog>
-
-                        {tx.status === "COMPLETED" && (
-                          <button
-                            onClick={() => {
-                              setSelectedTx(tx);
-                              setIsVoidOpen(true);
-                            }}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#FDE8E8] text-[#EF4444] hover:bg-red-100 font-semibold text-xs cursor-pointer"
-                          >
-                            <RefreshCw className="h-3.5 w-3.5" />
-                            Void
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
+                            {tx.status === "VOID" && (
+                              <div className="rounded-2xl bg-[#FDE8E8] p-3 text-xs text-[#EF4444] font-semibold">
+                                Alasan Void: {tx.voidReason}
+                              </div>
+                            )}
+                          </div>
+                        </DialogContent>
+                      </Dialog>
+                      {tx.status === "COMPLETED" && (
+                        <button
+                          onClick={() => {
+                            setSelectedTx(tx);
+                            setIsVoidOpen(true);
+                          }}
+                          className="inline-flex min-h-[40px] items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#FDE8E8] text-[#EF4444] font-semibold text-xs"
+                        >
+                          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                          Void
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 ))}
-              </tbody>
-            </table>
+              </div>
+
+              <table className="hidden md:table w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-100 bg-[#F8F9FE]">
+                    <th className="py-3.5 px-6 text-xs font-semibold text-slate-500">Invoice</th>
+                    <th className="py-3.5 px-4 text-xs font-semibold text-slate-500">Item</th>
+                    <th className="py-3.5 px-4 text-xs font-semibold text-slate-500 text-right">Total</th>
+                    <th className="py-3.5 px-4 text-xs font-semibold text-slate-500 text-center">Status</th>
+                    <th className="py-3.5 px-4 text-xs font-semibold text-slate-500 text-right">Waktu</th>
+                    <th className="py-3.5 px-6 text-xs font-semibold text-slate-500 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {summary.recentTransactions.map((tx) => (
+                    <tr key={tx.id} className="hover:bg-[#F8F9FE]/70 transition-colors">
+                      <td className="py-3.5 px-6 text-xs font-bold text-[#151D3B] tabular-nums">
+                        {tx.invoiceNumber}
+                      </td>
+                      <td className="py-3.5 px-4 text-xs text-slate-500">
+                        {tx.items?.slice(0, 2).map((i) => i.product?.name || "?").join(", ") || "-"}
+                        {tx.items?.length > 2 && ` +${tx.items.length - 2}`}
+                      </td>
+                      <td className="py-3.5 px-4 text-sm font-bold text-[#151D3B] text-right tabular-nums">
+                        {formatRupiah(tx.total)}
+                      </td>
+                      <td className="py-3.5 px-4 text-center">
+                        {tx.status === "COMPLETED" ? (
+                          <span className="inline-flex rounded-full bg-[#E8F8F0] text-[#16A34A] px-2.5 py-1 font-semibold text-xs">
+                            Selesai
+                          </span>
+                        ) : (
+                          <span className="inline-flex rounded-full bg-[#FDE8E8] text-[#EF4444] px-2.5 py-1 font-semibold text-xs">
+                            Void
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-4 text-xs text-slate-500 text-right tabular-nums">
+                        {formatDateTime(tx.createdAt)}
+                      </td>
+                      <td className="py-3.5 px-6 text-right">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <Dialog>
+                            <DialogTrigger asChild>
+                              <button
+                                onClick={() => setSelectedTx(tx)}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#F5F7FF] text-[#5B5CE6] hover:bg-[#EEF0FF] font-semibold text-xs"
+                              >
+                                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                                Detail
+                              </button>
+                            </DialogTrigger>
+                            <DialogContent className="rounded-3xl border border-slate-200/80 bg-white shadow-2xl text-[#151D3B] max-w-md">
+                              <DialogHeader>
+                                <DialogTitle className="font-bold text-base text-[#151D3B]">
+                                  Detail {tx.invoiceNumber}
+                                </DialogTitle>
+                              </DialogHeader>
+                              <div className="space-y-2.5 pt-1 text-xs">
+                                {tx.items?.map((item) => (
+                                  <div key={item.id} className="flex justify-between">
+                                    <span className="font-medium text-[#151D3B]">
+                                      {item.product?.name || "?"} x{item.quantity}
+                                    </span>
+                                    <span className="font-bold tabular-nums">
+                                      {formatRupiah(item.subtotal)}
+                                    </span>
+                                  </div>
+                                ))}
+                                <div className="border-t border-slate-100 my-2" />
+                                <div className="flex justify-between font-bold text-sm text-[#151D3B]">
+                                  <span>Total</span>
+                                  <span className="text-[#5B5CE6] tabular-nums">
+                                    {formatRupiah(tx.total)}
+                                  </span>
+                                </div>
+                                {tx.status === "VOID" && (
+                                  <div className="rounded-2xl bg-[#FDE8E8] p-3 text-xs text-[#EF4444] font-semibold">
+                                    Alasan Void: {tx.voidReason}
+                                  </div>
+                                )}
+                              </div>
+                            </DialogContent>
+                          </Dialog>
+
+                          {tx.status === "COMPLETED" && (
+                            <button
+                              onClick={() => {
+                                setSelectedTx(tx);
+                                setIsVoidOpen(true);
+                              }}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#FDE8E8] text-[#EF4444] hover:bg-red-100 font-semibold text-xs"
+                            >
+                              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                              Void
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
           )}
         </div>
       </div>

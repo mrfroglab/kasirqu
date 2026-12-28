@@ -5,6 +5,7 @@ import { Camera, RefreshCw, AlertTriangle, CheckCircle2, Loader2 } from "lucide-
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -22,6 +23,19 @@ export interface WebcamScannerModalProps {
 interface CameraOption {
   id: string;
   label: string;
+}
+
+function enforceInlineVideo(containerId: string) {
+  const container = document.getElementById(containerId);
+  const video = container?.querySelector("video");
+  if (!video) return;
+  video.setAttribute("playsinline", "true");
+  video.setAttribute("webkit-playsinline", "true");
+  video.muted = true;
+  video.autoplay = true;
+  void video.play().catch(() => {
+    // ignore
+  });
 }
 
 export function WebcamScannerModal({
@@ -121,7 +135,7 @@ export function WebcamScannerModal({
           );
         } else if (typeof window !== "undefined" && !window.isSecureContext) {
           setError(
-            "Browser memblokir kamera karena halaman tidak menggunakan HTTPS atau localhost. Buka lewat http://localhost:3000."
+            "Browser memblokir kamera karena halaman tidak menggunakan HTTPS atau localhost. Buka lewat http://localhost:3000 atau https://."
           );
         } else {
           setError(`Gagal mengakses daftar kamera: ${msg}`);
@@ -148,7 +162,6 @@ export function WebcamScannerModal({
       await stopScanner();
       if (cancelled) return;
 
-      // Ensure dialog DOM element exists
       await new Promise((resolve) => requestAnimationFrame(resolve));
       if (cancelled) return;
 
@@ -183,7 +196,10 @@ export function WebcamScannerModal({
           selectedCameraId,
           {
             fps: 12,
-            qrbox: { width: 280, height: 150 },
+            qrbox: (viewfinderWidth: number, viewfinderHeight: number) => ({
+              width: Math.max(180, Math.min(300, Math.floor(viewfinderWidth * 0.72))),
+              height: Math.max(110, Math.min(170, Math.floor(viewfinderHeight * 0.48))),
+            }),
             aspectRatio: 16 / 9,
           },
           (decodedText) => {
@@ -202,7 +218,6 @@ export function WebcamScannerModal({
               return;
             }
 
-            // Continuous mode with 1.5s same-barcode cooldown
             const now = Date.now();
             if (
               lastCodeRef.current.code === code &&
@@ -221,6 +236,7 @@ export function WebcamScannerModal({
         );
 
         isRunningRef.current = true;
+        enforceInlineVideo(containerId);
         if (!cancelled) {
           setStarting(false);
         } else {
@@ -235,7 +251,7 @@ export function WebcamScannerModal({
           );
         } else if (typeof window !== "undefined" && !window.isSecureContext) {
           setError(
-            "Kamera membutuhkan HTTPS atau localhost. Pastikan alamat browser adalah http://localhost:3000."
+            "Kamera membutuhkan HTTPS atau localhost. Pastikan alamat browser adalah http://localhost:3000 atau https://."
           );
         } else {
           setError(`Gagal menyalakan kamera: ${msg}`);
@@ -262,25 +278,37 @@ export function WebcamScannerModal({
         onOpenChange(next);
       }}
     >
-      <DialogContent className="border-[3px] border-black bg-white shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] rounded-none text-black max-w-xl p-5">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 font-black text-base uppercase tracking-wider text-black">
-            <Camera className="h-5 w-5 stroke-[2.5px] text-[#1E3FCF]" />
-            {title}
-          </DialogTitle>
+      <DialogContent className="rounded-3xl border border-slate-200/80 bg-white shadow-2xl text-[#151D3B] max-w-xl p-6">
+        <DialogHeader className="text-left">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#EEF0FF] text-[#5B5CE6] shrink-0">
+              <Camera className="h-5 w-5" />
+            </div>
+            <div>
+              <DialogTitle className="text-base font-bold text-[#151D3B]">
+                {title}
+              </DialogTitle>
+              <DialogDescription className="text-xs text-slate-500 mt-0.5">
+                {mode === "continuous"
+                  ? "Mode berkelanjutan untuk scan banyak barang sekaligus"
+                  : "Arahkan barcode ke kotak kamera untuk mengisi otomatis"}
+              </DialogDescription>
+            </div>
+          </div>
         </DialogHeader>
 
-        <div className="space-y-3 pt-1">
+        <div className="space-y-3.5 pt-1">
           {/* Camera Selector */}
           {cameras.length > 0 && (
             <div className="flex items-center gap-2">
-              <label className="text-[11px] font-black uppercase text-black shrink-0">
+              <label htmlFor="webcam-camera-select" className="text-xs font-semibold text-slate-600 shrink-0">
                 Kamera:
               </label>
               <select
+                id="webcam-camera-select"
                 value={selectedCameraId}
                 onChange={(e) => setSelectedCameraId(e.target.value)}
-                className="flex-1 h-9 px-2.5 border-2 border-black bg-white text-black font-bold text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] focus:outline-none"
+                className="flex-1 min-w-0 h-11 px-3.5 rounded-2xl border border-slate-200 bg-[#F8F9FE] text-[#151D3B] font-medium text-xs focus:border-[#5B5CE6] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#5B5CE6]/10"
               >
                 {cameras.map((cam) => (
                   <option key={cam.id} value={cam.id}>
@@ -296,38 +324,36 @@ export function WebcamScannerModal({
                   if (next) setSelectedCameraId(next.id);
                 }}
                 disabled={cameras.length < 2}
-                className="h-9 px-2.5 border-2 border-black bg-[#FFD400] text-black font-black text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-[#ffe140] active:translate-y-[1px] active:shadow-none transition-all disabled:opacity-40 cursor-pointer"
-                title="Ganti kamera"
+                className="h-11 w-11 shrink-0 flex items-center justify-center rounded-2xl bg-[#EEF0FF] text-[#5B5CE6] hover:bg-[#E0E3FF] transition-colors disabled:opacity-40"
+                aria-label="Ganti kamera"
               >
-                <RefreshCw className="h-4 w-4 stroke-[2.5px]" />
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
           )}
 
           {/* Viewfinder */}
-          <div className="relative border-[3px] border-black bg-zinc-950 overflow-hidden min-h-[260px] flex items-center justify-center">
+          <div className="relative rounded-2xl border border-slate-200 bg-[#0F172A] overflow-hidden min-h-[260px] flex items-center justify-center">
             <div id={containerId} className="w-full" />
 
             {starting && !error && (
-              <div className="absolute inset-0 bg-zinc-950/90 flex flex-col items-center justify-center gap-2 text-white p-4 text-center">
-                <Loader2 className="h-7 w-7 animate-spin text-[#FFD400]" />
-                <p className="text-xs font-black uppercase tracking-wide">
-                  Menyalakan Kamera...
-                </p>
+              <div className="absolute inset-0 bg-[#0F172A]/90 flex flex-col items-center justify-center gap-2.5 text-white p-4 text-center">
+                <Loader2 className="h-7 w-7 animate-spin text-[#818CF8]" />
+                <p className="text-xs font-semibold">Menyalakan Kamera...</p>
               </div>
             )}
 
             {error && (
-              <div className="absolute inset-0 bg-zinc-950 flex flex-col items-center justify-center gap-3 text-white p-5 text-center">
-                <div className="p-2.5 border-2 border-black bg-[#EF4444]">
-                  <AlertTriangle className="h-6 w-6 stroke-[2.5px]" />
+              <div className="absolute inset-0 bg-[#151D3B] flex flex-col items-center justify-center gap-3 text-white p-5 text-center">
+                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#EF4444]/20 text-rose-300">
+                  <AlertTriangle className="h-5 w-5" />
                 </div>
-                <p className="text-xs font-bold leading-relaxed max-w-sm">
+                <p className="text-xs font-medium leading-relaxed max-w-sm text-slate-200">
                   {error}
                 </p>
-                <p className="text-[11px] text-zinc-300 max-w-sm">
+                <p className="text-[11px] text-slate-400 max-w-sm">
                   Pastikan browser mengizinkan kamera dan halaman dibuka lewat{" "}
-                  <span className="font-mono text-[#FFD400]">
+                  <span className="font-mono text-indigo-300">
                     http://localhost:3000
                   </span>{" "}
                   atau HTTPS.
@@ -338,9 +364,9 @@ export function WebcamScannerModal({
 
           {/* Last Scanned Banner */}
           {(lastScannedLabel || lastScannedCode) && (
-            <div className="flex items-center gap-2 p-2.5 border-2 border-black bg-[#22C55E] text-white shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
-              <CheckCircle2 className="h-4 w-4 shrink-0 stroke-[2.5px]" />
-              <div className="text-xs font-black uppercase truncate">
+            <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-[#E8F8F0] border border-[#16A34A]/20 text-[#16A34A]">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <div className="text-xs font-semibold truncate">
                 {lastScannedLabel || `Terbaca: ${lastScannedCode}`}
               </div>
             </div>
@@ -348,10 +374,10 @@ export function WebcamScannerModal({
 
           {/* Mode hint & Close button */}
           <div className="flex items-center justify-between gap-3 pt-1">
-            <p className="text-[11px] font-bold text-zinc-600">
+            <p className="text-[11px] text-slate-500 leading-relaxed">
               {mode === "continuous"
-                ? "Mode berkelanjutan: kamera tetap terbuka untuk scan banyak barang (jeda 1,5 dtk per barcode sama)."
-                : "Arahkan barcode ke kotak kamera. Modal otomatis tertutup setelah terbaca."}
+                ? "Kamera tetap terbuka untuk scan banyak barang (jeda 1,5 dtk per barcode sama)."
+                : "Modal otomatis tertutup setelah barcode terbaca."}
             </p>
             <button
               type="button"
@@ -359,7 +385,7 @@ export function WebcamScannerModal({
                 void stopScanner();
                 onOpenChange(false);
               }}
-              className="shrink-0 px-4 py-2 border-2 border-black bg-white text-black font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-zinc-100 active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+              className="shrink-0 min-h-[44px] rounded-full bg-[#151D3B] hover:bg-[#1E293B] text-white px-5 py-2 text-xs font-semibold transition-colors"
             >
               Tutup
             </button>

@@ -39,20 +39,32 @@ export default function DashboardPage() {
   const { data: session } = useSession();
   const [data, setData] = useState<SummaryData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
   const username =
     (session?.user as { username?: string; name?: string } | undefined)?.username ||
     session?.user?.name ||
     "Admin";
 
-  useEffect(() => {
+  const loadSummary = () => {
+    setLoading(true);
+    setFetchError(null);
     fetch("/api/reports/summary")
-      .then((res) => res.json())
+      .then((res) => {
+        if (!res.ok) throw new Error("Gagal memuat ringkasan dashboard");
+        return res.json();
+      })
       .then((json) => {
         setData(json);
-        setLoading(false);
       })
-      .catch(() => setLoading(false));
+      .catch((err) => {
+        setFetchError(err instanceof Error ? err.message : "Gagal memuat data");
+      })
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadSummary();
   }, []);
 
   // Compute a clean stock health percentage for the circular progress ring (Image 1)
@@ -149,27 +161,46 @@ export default function DashboardPage() {
     );
   }
 
+  if (fetchError && !data) {
+    return (
+      <div className="rounded-[28px] bg-white border border-slate-200/70 p-8 text-center space-y-3 shadow-[0_6px_24px_-6px_rgba(91,92,230,0.08)]">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FDE8E8] text-[#EF4444]">
+          <AlertTriangle className="h-6 w-6" aria-hidden="true" />
+        </div>
+        <h2 className="text-base font-bold text-[#151D3B]">Gagal Memuat Ringkasan</h2>
+        <p className="text-xs text-slate-500">{fetchError}</p>
+        <button
+          type="button"
+          onClick={loadSummary}
+          className="min-h-[44px] px-6 rounded-full bg-[#151D3B] hover:bg-[#1E293B] text-white text-xs font-semibold transition-colors"
+        >
+          Coba Lagi
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
-      {/* Greeting Header (inspired by Reference Image 1) */}
+      {/* Greeting Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <p className="text-sm font-medium text-slate-500">{getGreeting()},</p>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#151D3B] capitalize flex items-center gap-2">
-            <span>{username}</span>
-            <span className="text-2xl" aria-hidden="true">👋</span>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#151D3B] capitalize">
+            {username}
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
             Berikut ringkasan performa dan stok toko hari ini.
           </p>
         </div>
 
-        <Link href="/kasir">
-          <button className="inline-flex items-center justify-center gap-2 rounded-full bg-[#151D3B] hover:bg-[#1E293B] text-white font-semibold text-sm px-6 py-3 shadow-[0_10px_24px_-6px_rgba(21,29,59,0.4)] active:scale-[0.98] transition-all cursor-pointer w-full sm:w-auto">
-            <Plus className="h-4 w-4 stroke-[2.5px]" />
-            <span>Transaksi Baru</span>
-            <ArrowRight className="h-4 w-4" />
-          </button>
+        <Link
+          href="/kasir"
+          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[#151D3B] hover:bg-[#1E293B] text-white font-semibold text-sm px-6 py-3 shadow-[0_10px_24px_-6px_rgba(21,29,59,0.4)] active:scale-[0.98] transition-all w-full sm:w-auto"
+        >
+          <Plus className="h-4 w-4 stroke-[2.5px]" aria-hidden="true" />
+          <span>Transaksi Baru</span>
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       </div>
 
@@ -227,7 +258,7 @@ export default function DashboardPage() {
         <div className="lg:col-span-7 rounded-[28px] bg-white p-6 border border-slate-200/70 shadow-[0_6px_24px_-6px_rgba(91,92,230,0.08)] flex flex-col justify-between">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-sm font-bold text-[#151D3B]">Aksi Cepat</h2>
-            <span className="text-xs text-slate-400">Pintasan menu toko</span>
+            <span className="text-xs text-slate-500">Pintasan menu toko</span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {quickActions.map((action) => (

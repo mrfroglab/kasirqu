@@ -16,8 +16,10 @@ import {
   ScanBarcode,
   Loader2,
   History,
+  ShieldCheck,
+  ImagePlus,
 } from "lucide-react";
-import { formatRupiah } from "@/lib/utils";
+import { formatRupiah, cn } from "@/lib/utils";
 import {
   playScanErrorBeep,
   playScanSuccessBeep,
@@ -44,13 +46,45 @@ interface CameraOption {
   label: string;
 }
 
+function detectDeviceName(): string {
+  if (typeof navigator === "undefined") return "HP Scanner";
+  const ua = navigator.userAgent;
+  if (/iPhone/i.test(ua)) return "iPhone";
+  if (/iPad/i.test(ua)) return "iPad";
+  if (/Samsung|SM-/i.test(ua)) return "Samsung";
+  if (/Android/i.test(ua)) return "Android";
+  return "HP Scanner";
+}
+
+function isLocalHttpLan(): boolean {
+  if (typeof window === "undefined") return false;
+  if (window.location.protocol !== "http:") return false;
+  const host = window.location.hostname.toLowerCase();
+  return host !== "localhost" && host !== "127.0.0.1" && host !== "::1";
+}
+
+function enforceInlineVideo(containerId: string) {
+  const container = document.getElementById(containerId);
+  const video = container?.querySelector("video");
+  if (!video) return;
+  video.setAttribute("playsinline", "true");
+  video.setAttribute("webkit-playsinline", "true");
+  video.muted = true;
+  video.autoplay = true;
+  void video.play().catch(() => {
+    // Some browsers require direct user gesture
+  });
+}
+
 function RemoteScannerInner() {
   const searchParams = useSearchParams();
   const initialSession = (searchParams.get("session") || "").toUpperCase();
 
   const [sessionInput, setSessionInput] = useState(initialSession);
   const [activeSession, setActiveSession] = useState(initialSession);
-  const [deviceName] = useState("Samsung Android");
+  const [deviceName, setDeviceName] = useState("HP Scanner");
+  const [hasLiveCameraApi, setHasLiveCameraApi] = useState<boolean | null>(null);
+  const [httpsUpgradeUrl, setHttpsUpgradeUrl] = useState<string | null>(null);
 
   const [connectionState, setConnectionState] = useState<
     "idle" | "connecting" | "connected" | "invalid"
@@ -63,6 +97,7 @@ function RemoteScannerInner() {
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraStarting, setCameraStarting] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [photoScanning, setPhotoScanning] = useState(false);
   const [torchSupported, setTorchSupported] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
 
@@ -72,10 +107,30 @@ function RemoteScannerInner() {
   const [history, setHistory] = useState<ScanResultItem[]>([]);
 
   const scannerRef = useRef<import("html5-qrcode").Html5Qrcode | null>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
   const isRunningRef = useRef(false);
+  const autoAttemptedRef = useRef(false);
   const lastScanRef = useRef<{ code: string; at: number }>({ code: "", at: 0 });
   const activeSessionRef = useRef(activeSession);
   activeSessionRef.current = activeSession;
+
+  useEffect(() => {
+    setDeviceName(detectDeviceName());
+    const secureLive =
+      typeof window !== "undefined" &&
+      window.isSecureContext &&
+      Boolean(navigator.mediaDevices?.getUserMedia);
+    setHasLiveCameraApi(secureLive);
+
+    if (!secureLive && isLocalHttpLan()) {
+      const target = new URL(window.location.href);
+      target.protocol = "https:";
+      target.port = "3443";
+      setHttpsUpgradeUrl(target.toString());
+    } else {
+      setHttpsUpgradeUrl(null);
+    }
+  }, [activeSession]);
 
   const stopCamera = useCallback(async () => {
     const instance = scannerRef.current;
@@ -222,7 +277,7 @@ function RemoteScannerInner() {
         setStatusError(null);
       } catch {
         if (!cancelled) {
-          setStatusError("Tidak dapat menghubungi server PC");
+          setStatusError("Tidak dapat menghubungi server kasir");
         }
       }
     };
@@ -241,6 +296,13 @@ function RemoteScannerInner() {
 
   const startCamera = useCallback(
     async (preferredCameraId?: string) => {
+      if (typeof window === "undefined" || !window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+        setCameraError(
+          "Browser memblokir live kamera di koneksi HTTP biasa. Buka lewat Mode HTTPS atau gunakan tombol Scan via Foto Kamera di bawah."
+        );
+        return;
+      }
+
       await stopCamera();
       setCameraStarting(true);
       setCameraError(null);
@@ -250,32 +312,9 @@ function RemoteScannerInner() {
           "html5-qrcode"
         );
 
-        let cameraTarget: string | MediaTrackConstraints = {
-          facingMode: "environment",
-        };
-
-        try {
-          const list = await Html5Qrcode.getCameras();
-          if (list && list.length > 0) {
-            const mapped = list.map((d, idx) => ({
-              id: d.id,
-              label: d.label || `Kamera ${idx + 1}`,
-            }));
-            setCameras(mapped);
-
-            const targetId =
-              preferredCameraId && mapped.some((c) => c.id === preferredCameraId)
-                ? preferredCameraId
-                : mapped.find((c) =>
-                    /back|rear|environment|belakang/i.test(c.label)
-                  )?.id || mapped[0].id;
-
-            setSelectedCameraId(targetId);
-            cameraTarget = targetId;
-          }
-        } catch {
-          // Fallback to facingMode: environment constraint
-        }
+        const cameraTarget: string | MediaTrackConstraints = preferredCameraId
+          ? preferredCameraId
+          : { facingMode: "environment" };
 
         const scanner = new Html5Qrcode("remote-scanner-viewport", {
           verbose: false,
@@ -296,7 +335,10 @@ function RemoteScannerInner() {
           cameraTarget,
           {
             fps: 12,
-            qrbox: { width: 260, height: 140 },
+            qrbox: (viewfinderWidth: number, viewfinderHeight: number) => ({
+              width: Math.max(180, Math.min(280, Math.floor(viewfinderWidth * 0.78))),
+              height: Math.max(110, Math.min(165, Math.floor(viewfinderHeight * 0.45))),
+            }),
           },
           (decodedText) => {
             const code = decodedText.trim();
@@ -318,6 +360,29 @@ function RemoteScannerInner() {
 
         isRunningRef.current = true;
         setCameraActive(true);
+        enforceInlineVideo("remote-scanner-viewport");
+
+        // Lazily populate camera list after permission is granted
+        try {
+          const list = await Html5Qrcode.getCameras();
+          if (list && list.length > 0) {
+            const mapped = list.map((d, idx) => ({
+              id: d.id,
+              label: d.label || `Kamera ${idx + 1}`,
+            }));
+            setCameras(mapped);
+            if (preferredCameraId) {
+              setSelectedCameraId(preferredCameraId);
+            } else {
+              const rear = mapped.find((c) =>
+                /back|rear|environment|belakang/i.test(c.label)
+              );
+              setSelectedCameraId(rear?.id || mapped[0].id);
+            }
+          }
+        } catch {
+          // Switching cameras is optional
+        }
 
         // Check flashlight / torch capability safely
         try {
@@ -329,16 +394,16 @@ function RemoteScannerInner() {
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
-        if (typeof window !== "undefined" && !window.isSecureContext) {
+        if (/notallowed|permission/i.test(msg)) {
           setCameraError(
-            "Kamera diblokir browser karena koneksi HTTP tidak aman. Sambungkan HP via USB dan jalankan: adb reverse tcp:3000 tcp:3000 lalu buka http://localhost:3000/scanner, atau aktifkan chrome://flags/#unsafely-treat-insecure-origin-as-secure."
+            "Izin kamera ditolak. Buka pengaturan situs di browser HP lalu izinkan Kamera untuk halaman ini."
           );
-        } else if (/notallowed|permission/i.test(msg)) {
-          setCameraError(
-            "Izin kamera ditolak. Buka pengaturan situs di Chrome lalu izinkan Kamera untuk halaman ini."
-          );
+        } else if (/notfound|devicenotfound/i.test(msg)) {
+          setCameraError("Kamera tidak ditemukan pada perangkat ini.");
         } else {
-          setCameraError(`Gagal membuka kamera: ${msg}`);
+          setCameraError(
+            `Kamera belum bisa dibuka (${msg}). Ketuk tombol di bawah untuk mencoba lagi atau gunakan Scan via Foto Kamera.`
+          );
         }
       } finally {
         setCameraStarting(false);
@@ -347,12 +412,20 @@ function RemoteScannerInner() {
     [emitBarcode, stopCamera]
   );
 
-  // Auto-start camera when session is connected
+  // Attempt auto-start once when connected in a secure context
   useEffect(() => {
-    if (activeSession && connectionState === "connected" && !cameraActive && !cameraStarting && !cameraError) {
+    if (
+      activeSession &&
+      connectionState === "connected" &&
+      hasLiveCameraApi === true &&
+      !autoAttemptedRef.current &&
+      !cameraActive &&
+      !cameraStarting
+    ) {
+      autoAttemptedRef.current = true;
       void startCamera();
     }
-  }, [activeSession, connectionState, cameraActive, cameraStarting, cameraError, startCamera]);
+  }, [activeSession, connectionState, hasLiveCameraApi, cameraActive, cameraStarting, startCamera]);
 
   // Clean up camera on unmount
   useEffect(() => {
@@ -360,6 +433,41 @@ function RemoteScannerInner() {
       void stopCamera();
     };
   }, [stopCamera]);
+
+  const handlePhotoScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    setPhotoScanning(true);
+    setCameraError(null);
+    try {
+      const { Html5Qrcode } = await import("html5-qrcode");
+      const tempScanner = new Html5Qrcode("photo-scanner-temp", { verbose: false });
+      try {
+        const decodedText = await tempScanner.scanFile(file, false);
+        if (decodedText?.trim()) {
+          await emitBarcode(decodedText.trim());
+        } else {
+          playScanErrorBeep();
+          setStatusError("Barcode tidak terbaca dari foto. Coba foto lebih dekat dan terang.");
+        }
+      } finally {
+        try {
+          tempScanner.clear();
+        } catch {
+          // ignore
+        }
+      }
+    } catch {
+      playScanErrorBeep();
+      setStatusError(
+        "Barcode tidak terdeteksi di foto. Pastikan fokus jelas, tidak silau, dan coba lagi."
+      );
+    } finally {
+      setPhotoScanning(false);
+    }
+  };
 
   const handleToggleTorch = async () => {
     const instance = scannerRef.current;
@@ -388,6 +496,7 @@ function RemoteScannerInner() {
     e.preventDefault();
     const cleaned = sessionInput.trim().toUpperCase();
     if (!cleaned) return;
+    autoAttemptedRef.current = false;
     setCameraError(null);
     setActiveSession(cleaned);
   };
@@ -400,53 +509,70 @@ function RemoteScannerInner() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] text-black font-sans p-3 pb-10 max-w-md mx-auto space-y-3">
-      {/* Header Bar */}
-      <header className="border-[3px] border-black bg-[#FFD400] shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] p-3 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="p-1.5 border-2 border-black bg-white shrink-0">
-            <ScanBarcode className="h-5 w-5 stroke-[2.5px] text-black" />
+    <div className="min-h-[100dvh] bg-[#F5F7FF] text-[#151D3B] font-sans px-3.5 py-4 pb-[max(2.5rem,env(safe-area-inset-bottom))] max-w-md mx-auto space-y-3.5">
+      {/* Hidden temp mount for photo barcode decoding */}
+      <div id="photo-scanner-temp" className="hidden" aria-hidden="true" />
+      <input
+        ref={photoInputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        onChange={handlePhotoScan}
+        className="hidden"
+      />
+
+      {/* Dark Navy Header Card */}
+      <header className="rounded-[26px] bg-gradient-to-br from-[#151D3B] via-[#1B254B] to-[#232F5E] text-white p-4 shadow-[0_14px_34px_-12px_rgba(21,29,59,0.45)] flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#5B5CE6] text-white shadow-md ring-2 ring-white/15 shrink-0">
+            <ScanBarcode className="h-5 w-5" />
           </div>
           <div className="min-w-0">
-            <h1 className="font-black text-sm uppercase tracking-wider leading-tight truncate">
+            <h1 className="font-extrabold text-sm tracking-tight leading-tight truncate">
               KasirQu Scanner
             </h1>
-            <p className="text-[10px] font-bold uppercase text-black/75 truncate">
-              Remote HP {activeSession ? `• ${activeSession}` : ""}
+            <p className="text-[11px] text-slate-300 mt-0.5 truncate">
+              {deviceName} {activeSession ? `• ${activeSession}` : ""}
             </p>
           </div>
         </div>
 
         {connectionState === "connected" ? (
-          <span className="shrink-0 inline-flex items-center gap-1 px-2 py-1 border-2 border-black bg-[#22C55E] text-white font-black uppercase text-[10px]">
-            <Wifi className="h-3.5 w-3.5 stroke-[2.5px]" />
+          <span className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 font-semibold text-[11px]">
+            <Wifi className="h-3.5 w-3.5" />
             Terhubung
           </span>
+        ) : connectionState === "connecting" ? (
+          <span className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/30 font-semibold text-[11px]">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            Menyambung...
+          </span>
         ) : connectionState === "invalid" ? (
-          <span className="shrink-0 inline-flex items-center gap-1 px-2 py-1 border-2 border-black bg-[#EF4444] text-white font-black uppercase text-[10px]">
-            <WifiOff className="h-3.5 w-3.5 stroke-[2.5px]" />
-            Invalid
+          <span className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-500/20 text-rose-200 border border-rose-400/30 font-semibold text-[11px]">
+            <WifiOff className="h-3.5 w-3.5" />
+            Kode Salah
           </span>
         ) : (
-          <span className="shrink-0 inline-flex items-center gap-1 px-2 py-1 border-2 border-black bg-white text-black font-black uppercase text-[10px]">
-            <WifiOff className="h-3.5 w-3.5 stroke-[2.5px] text-zinc-500" />
-            Offline
+          <span className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 text-slate-200 border border-white/15 font-semibold text-[11px]">
+            <WifiOff className="h-3.5 w-3.5" />
+            Belum Terhubung
           </span>
         )}
       </header>
 
       {/* Pairing Code Input (shown when missing or invalid) */}
+      <main className="space-y-3.5">
       {(!activeSession || connectionState === "invalid") && (
         <form
           onSubmit={handleConnectPairing}
-          className="border-[3px] border-black bg-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] p-4 space-y-3"
+          className="rounded-[24px] bg-white border border-slate-200/70 shadow-[0_6px_24px_-6px_rgba(91,92,230,0.08)] p-5 space-y-3.5"
         >
           <div>
-            <h2 className="font-black text-xs uppercase tracking-wider">
+            <h2 className="font-bold text-sm text-[#151D3B]">
               Masukkan Kode Pairing
             </h2>
-            <p className="text-[11px] font-bold text-zinc-600 mt-0.5">
-              Lihat 6 karakter kode di menu Kasir → Scan HP Android di PC.
+            <p className="text-xs text-slate-500 mt-0.5">
+              Lihat 6 karakter kode di menu Kasir → Scan HP pada komputer.
             </p>
           </div>
           <div className="flex gap-2">
@@ -455,17 +581,17 @@ function RemoteScannerInner() {
               onChange={(e) => setSessionInput(e.target.value.toUpperCase())}
               placeholder="Contoh: KSR842"
               maxLength={8}
-              className="flex-1 h-11 px-3 border-2 border-black bg-white font-mono font-black text-base uppercase tracking-widest rounded-none focus:outline-none focus:bg-zinc-50"
+              className="flex-1 h-12 px-4 rounded-2xl border border-slate-200 bg-[#F8F9FE] font-mono font-bold text-base uppercase tracking-widest text-[#151D3B] focus:border-[#5B5CE6] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#5B5CE6]/10"
             />
             <button
               type="submit"
-              className="h-11 px-4 border-2 border-black bg-[#1E3FCF] text-white font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] active:translate-y-[1px] active:shadow-none cursor-pointer"
+              className="h-12 px-5 rounded-2xl bg-[#5B5CE6] hover:bg-[#4C4DD4] text-white font-semibold text-xs shadow-[0_8px_18px_-6px_rgba(91,92,230,0.5)] active:scale-[0.98] transition-all cursor-pointer"
             >
               Sambung
             </button>
           </div>
           {statusError && (
-            <p className="text-[11px] font-black text-red-600 flex items-center gap-1.5">
+            <p className="text-xs font-medium text-[#EF4444] flex items-center gap-1.5">
               <AlertTriangle className="h-4 w-4 shrink-0" />
               {statusError}
             </p>
@@ -477,95 +603,178 @@ function RemoteScannerInner() {
       {activeSession && connectionState !== "invalid" && (
         <>
           {/* Connection Meta */}
-          <div className="flex items-center justify-between px-1 text-[11px] font-bold text-zinc-700">
+          <div className="flex items-center justify-between px-1.5 text-xs text-slate-500">
             <span>
               Kasir desktop aktif:{" "}
-              <strong className="font-mono text-black">{desktopCount}</strong>
+              <strong className="font-semibold text-[#151D3B] tabular-nums">
+                {desktopCount}
+              </strong>
             </span>
             <button
               type="button"
               onClick={() => {
                 void stopCamera();
+                autoAttemptedRef.current = false;
+                setCameraError(null);
                 setActiveSession("");
                 setConnectionState("idle");
               }}
-              className="underline font-black text-[#1E3FCF] uppercase text-[10px] cursor-pointer"
+              className="min-h-[44px] px-2 font-semibold text-[#5B5CE6] hover:underline"
             >
               Ganti Kode
             </button>
           </div>
 
+          {statusError && (
+            <div className="rounded-2xl bg-[#FDE8E8] border border-[#EF4444]/20 px-4 py-2.5 text-xs font-medium text-[#EF4444] flex items-start gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>{statusError}</span>
+            </div>
+          )}
+
           {/* Camera Viewfinder Card */}
-          <div className="border-[3px] border-black bg-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] overflow-hidden">
-            <div className="relative bg-zinc-950 min-h-[240px] flex items-center justify-center">
-              <div id="remote-scanner-viewport" className="w-full" />
+          <div className="rounded-[24px] bg-white border border-slate-200/70 shadow-[0_6px_24px_-6px_rgba(91,92,230,0.08)] overflow-hidden">
+            <div className="p-3 pb-0">
+              <div className="relative rounded-2xl bg-[#0F172A] min-h-[260px] overflow-hidden flex items-center justify-center">
+                <div id="remote-scanner-viewport" className="w-full h-full min-h-[260px]" />
 
-              {cameraStarting && (
-                <div className="absolute inset-0 bg-zinc-950/90 flex flex-col items-center justify-center gap-2 text-white p-4">
-                  <Loader2 className="h-7 w-7 animate-spin text-[#FFD400]" />
-                  <p className="text-xs font-black uppercase">
-                    Membuka Kamera Belakang...
-                  </p>
-                </div>
-              )}
+                {hasLiveCameraApi === false && (
+                  <div className="absolute inset-0 bg-gradient-to-br from-[#151D3B] to-[#1E293B] text-white p-5 flex flex-col items-center justify-center text-center gap-3">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#5B5CE6]/25 text-[#A5B4FC]">
+                      <ShieldCheck className="h-6 w-6" />
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-sm font-bold">
+                        Mode HTTPS Diperlukan untuk Kamera Live
+                      </p>
+                      <p className="text-[11px] text-slate-300 leading-relaxed max-w-xs">
+                        Browser HP (iPhone &amp; Samsung) memblokir video kamera
+                        pada alamat <span className="font-mono">http://</span>.
+                        Pilih salah satu opsi di bawah:
+                      </p>
+                    </div>
+                    <div className="flex flex-col gap-2 w-full max-w-xs pt-1">
+                      {httpsUpgradeUrl && (
+                        <a
+                          href={httpsUpgradeUrl}
+                          className="w-full min-h-[44px] inline-flex items-center justify-center py-2.5 px-4 rounded-full bg-[#5B5CE6] hover:bg-[#4C4DD4] text-white text-xs font-semibold transition-colors"
+                        >
+                          Buka Mode HTTPS (Kamera Live)
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => photoInputRef.current?.click()}
+                        disabled={photoScanning}
+                        className="w-full min-h-[44px] py-2.5 px-4 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors"
+                      >
+                        {photoScanning ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <ImagePlus className="h-4 w-4" />
+                        )}
+                        {photoScanning ? "Membaca Foto..." : "Scan via Foto Kamera"}
+                      </button>
+                    </div>
+                  </div>
+                )}
 
-              {cameraError && (
-                <div className="absolute inset-0 bg-zinc-950 text-white p-4 flex flex-col items-center justify-center text-center gap-2.5">
-                  <AlertTriangle className="h-7 w-7 text-[#FFD400]" />
-                  <p className="text-[11px] font-bold leading-relaxed">
-                    {cameraError}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => void startCamera(selectedCameraId)}
-                    className="px-3 py-1.5 border-2 border-black bg-[#FFD400] text-black font-black uppercase text-[10px] rounded-none cursor-pointer"
-                  >
-                    Coba Buka Kamera Lagi
-                  </button>
-                </div>
-              )}
+                {hasLiveCameraApi !== false && cameraStarting && (
+                  <div className="absolute inset-0 bg-[#0F172A]/90 flex flex-col items-center justify-center gap-2.5 text-white p-4">
+                    <Loader2 className="h-7 w-7 animate-spin text-[#818CF8]" />
+                    <p className="text-xs font-semibold">
+                      Membuka Kamera Belakang...
+                    </p>
+                  </div>
+                )}
 
-              {!cameraActive && !cameraStarting && !cameraError && (
-                <button
-                  type="button"
-                  onClick={() => void startCamera()}
-                  className="flex items-center gap-2 px-4 py-2.5 border-2 border-black bg-[#FFD400] text-black font-black uppercase text-xs rounded-none shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] cursor-pointer"
-                >
-                  <Camera className="h-4 w-4 stroke-[2.5px]" />
-                  Aktifkan Kamera
-                </button>
-              )}
+                {hasLiveCameraApi !== false && cameraError && !cameraStarting && (
+                  <div className="absolute inset-0 bg-[#151D3B] text-white p-5 flex flex-col items-center justify-center text-center gap-3">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-500/20 text-amber-300">
+                      <AlertTriangle className="h-5 w-5" />
+                    </div>
+                    <p className="text-xs text-slate-200 leading-relaxed max-w-xs">
+                      {cameraError}
+                    </p>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void startCamera(selectedCameraId || undefined)}
+                        className="min-h-[44px] px-4 py-2 rounded-full bg-[#5B5CE6] hover:bg-[#4C4DD4] text-white font-semibold text-xs transition-colors"
+                      >
+                        Ketuk untuk Aktifkan Kamera
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => photoInputRef.current?.click()}
+                        disabled={photoScanning}
+                        className="min-h-[44px] px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-white font-semibold text-xs transition-colors"
+                      >
+                        Scan via Foto
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {hasLiveCameraApi === true &&
+                  !cameraActive &&
+                  !cameraStarting &&
+                  !cameraError && (
+                    <button
+                      type="button"
+                      onClick={() => void startCamera()}
+                      className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-[#5B5CE6] hover:bg-[#4C4DD4] text-white font-semibold text-xs shadow-lg cursor-pointer transition-all active:scale-[0.98]"
+                    >
+                      <Camera className="h-4 w-4" />
+                      Ketuk untuk Aktifkan Kamera
+                    </button>
+                  )}
+              </div>
             </div>
 
             {/* Camera Controls */}
-            <div className="p-2.5 border-t-[3px] border-black bg-zinc-50 flex items-center justify-between gap-2">
+            <div className="p-3 grid grid-cols-3 gap-2">
               <button
                 type="button"
                 onClick={() => void handleToggleTorch()}
                 disabled={!torchSupported || !cameraActive}
-                className="flex-1 h-10 flex items-center justify-center gap-1.5 border-2 border-black bg-white text-black font-black uppercase text-[11px] rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] active:translate-y-[1px] active:shadow-none disabled:opacity-40 cursor-pointer"
+                className={cn(
+                  "h-11 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-all disabled:opacity-40",
+                  torchOn
+                    ? "bg-[#FEF5E7] text-[#D97706] border border-[#D97706]/30"
+                    : "bg-[#F8F9FE] text-[#151D3B] border border-slate-200 hover:bg-[#EEF0FF]"
+                )}
               >
                 {torchOn ? (
-                  <>
-                    <FlashlightOff className="h-4 w-4 stroke-[2.5px]" />
-                    Matikan Flash
-                  </>
+                  <FlashlightOff className="h-4 w-4" aria-hidden="true" />
                 ) : (
-                  <>
-                    <Flashlight className="h-4 w-4 stroke-[2.5px]" />
-                    Flash
-                  </>
+                  <Flashlight className="h-4 w-4" aria-hidden="true" />
                 )}
+                Flash
               </button>
 
               <button
                 type="button"
                 onClick={() => void handleSwitchCamera()}
                 disabled={cameras.length < 2}
-                className="flex-1 h-10 flex items-center justify-center gap-1.5 border-2 border-black bg-[#FFD400] text-black font-black uppercase text-[11px] rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] active:translate-y-[1px] active:shadow-none disabled:opacity-40 cursor-pointer"
+                className="h-11 flex items-center justify-center gap-1.5 rounded-xl bg-[#F8F9FE] border border-slate-200 text-[#151D3B] hover:bg-[#EEF0FF] font-semibold text-xs transition-all disabled:opacity-40"
               >
-                <RefreshCw className="h-4 w-4 stroke-[2.5px]" />
-                Ganti Kamera
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                Kamera
+              </button>
+
+              <button
+                type="button"
+                onClick={() => photoInputRef.current?.click()}
+                disabled={photoScanning}
+                className="h-11 flex items-center justify-center gap-1.5 rounded-xl bg-[#EEF0FF] text-[#5B5CE6] hover:bg-[#E0E3FF] font-semibold text-xs transition-all disabled:opacity-50"
+              >
+                {photoScanning ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                )}
+                Foto
               </button>
             </div>
           </div>
@@ -573,24 +782,24 @@ function RemoteScannerInner() {
           {/* Manual / Paste Barcode Input */}
           <form
             onSubmit={handleManualSubmit}
-            className="border-[3px] border-black bg-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] p-3 space-y-2"
+            className="rounded-[24px] bg-white border border-slate-200/70 shadow-[0_6px_24px_-6px_rgba(91,92,230,0.08)] p-4 space-y-2.5"
           >
-            <label className="block text-[10px] font-black uppercase tracking-wider text-black">
+            <label className="block text-xs font-semibold text-slate-600">
               Input Manual / Paste Barcode
             </label>
             <div className="flex gap-2">
               <input
                 value={manualBarcode}
                 onChange={(e) => setManualBarcode(e.target.value)}
-                placeholder="Ketik / tempel angka barcode..."
-                className="flex-1 h-11 px-3 border-2 border-black bg-white font-mono font-bold text-sm rounded-none focus:outline-none focus:bg-zinc-50"
+                placeholder="Ketik atau tempel angka barcode..."
+                className="flex-1 h-11 px-4 rounded-2xl border border-slate-200 bg-[#F8F9FE] font-mono text-sm font-medium text-[#151D3B] focus:border-[#5B5CE6] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#5B5CE6]/10"
               />
               <button
                 type="submit"
                 disabled={emitting || !manualBarcode.trim()}
-                className="h-11 px-4 border-2 border-black bg-[#1E3FCF] text-white font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] active:translate-y-[1px] active:shadow-none disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+                className="h-11 px-4 rounded-2xl bg-[#151D3B] hover:bg-[#1E293B] text-white font-semibold text-xs disabled:opacity-45 cursor-pointer inline-flex items-center gap-1.5 transition-colors"
               >
-                <Send className="h-4 w-4 stroke-[2.5px]" />
+                <Send className="h-3.5 w-3.5" />
                 Kirim
               </button>
             </div>
@@ -599,53 +808,58 @@ function RemoteScannerInner() {
           {/* Last Scanned Result Card */}
           {lastResult && (
             <div
-              className={`border-[3px] border-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] p-3.5 ${
-                lastResult.product ? "bg-[#22C55E] text-white" : "bg-[#FFD400] text-black"
-              }`}
+              className={cn(
+                "rounded-[24px] border p-4 shadow-[0_6px_24px_-6px_rgba(91,92,230,0.08)]",
+                lastResult.product
+                  ? "bg-[#E8F8F0] border-[#16A34A]/20"
+                  : "bg-[#FEF5E7] border-[#D97706]/25"
+              )}
             >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  {lastResult.product ? (
-                    <CheckCircle2 className="h-5 w-5 shrink-0 stroke-[2.5px]" />
-                  ) : (
-                    <PackageX className="h-5 w-5 shrink-0 stroke-[2.5px]" />
+              <div className="flex items-center justify-between gap-2">
+                <div
+                  className={cn(
+                    "inline-flex items-center gap-1.5 text-xs font-bold",
+                    lastResult.product ? "text-[#16A34A]" : "text-[#D97706]"
                   )}
-                  <span className="text-[10px] font-black uppercase tracking-wider">
-                    {lastResult.product
-                      ? "Terkirim ke Kasir"
-                      : "Barcode Belum Terdaftar"}
-                  </span>
+                >
+                  {lastResult.product ? (
+                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  ) : (
+                    <PackageX className="h-4 w-4 shrink-0" />
+                  )}
+                  {lastResult.product
+                    ? "Terkirim ke Kasir"
+                    : "Barcode Belum Terdaftar"}
                 </div>
-                <span className="font-mono text-[10px] font-black opacity-90">
+                <span className="font-mono text-[11px] text-slate-500">
                   {lastResult.timestamp}
                 </span>
               </div>
 
               {lastResult.product ? (
-                <div className="mt-2 border-2 border-black bg-white text-black p-2.5">
-                  <p className="font-black text-sm uppercase leading-tight">
+                <div className="mt-2.5 rounded-2xl bg-white p-3.5 border border-slate-100">
+                  <p className="font-bold text-sm text-[#151D3B] leading-snug">
                     {lastResult.product.name}
                   </p>
-                  <div className="flex items-center justify-between mt-1.5 font-mono text-xs font-black">
-                    <span className="text-[#1E3FCF]">
+                  <div className="flex items-center justify-between mt-1.5 text-xs">
+                    <span className="font-bold text-[#5B5CE6] tabular-nums">
                       {formatRupiah(lastResult.product.sellPrice)}
                     </span>
-                    <span className="text-zinc-700">
+                    <span className="text-slate-500">
                       Stok: {lastResult.product.stock} {lastResult.product.unit}
                     </span>
                   </div>
-                  <p className="text-[10px] font-mono text-zinc-500 mt-1">
+                  <p className="text-[11px] font-mono text-slate-500 mt-1">
                     {lastResult.barcode}
                   </p>
                 </div>
               ) : (
-                <div className="mt-2 border-2 border-black bg-white text-black p-2.5">
-                  <p className="font-mono text-sm font-black">
+                <div className="mt-2.5 rounded-2xl bg-white p-3.5 border border-slate-100">
+                  <p className="font-mono text-sm font-bold text-[#151D3B]">
                     {lastResult.barcode}
                   </p>
-                  <p className="text-[11px] font-bold text-zinc-600 mt-0.5">
-                    Barcode dikirim ke PC, tetapi belum terdaftar di database
-                    produk.
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Barcode dikirim ke komputer, tetapi belum terdaftar di Produk.
                   </p>
                 </div>
               )}
@@ -654,36 +868,36 @@ function RemoteScannerInner() {
 
           {/* Scan History */}
           {history.length > 0 && (
-            <div className="border-[3px] border-black bg-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] p-3 space-y-2">
-              <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-black">
-                <History className="h-3.5 w-3.5 stroke-[2.5px]" />
+            <div className="rounded-[24px] bg-white border border-slate-200/70 shadow-[0_6px_24px_-6px_rgba(91,92,230,0.08)] p-4 space-y-2.5">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-[#151D3B]">
+                <History className="h-4 w-4 text-[#5B5CE6]" />
                 Riwayat Scan Terakhir ({history.length})
               </div>
-              <div className="divide-y-2 divide-black/10">
+              <div className="divide-y divide-slate-100">
                 {history.map((item, idx) => (
                   <div
                     key={`${item.barcode}-${item.timestamp}-${idx}`}
-                    className="py-1.5 flex items-center justify-between gap-2 text-xs"
+                    className="py-2 flex items-center justify-between gap-2 text-xs"
                   >
                     <div className="min-w-0">
-                      <p className="font-black uppercase truncate">
+                      <p className="font-semibold text-[#151D3B] truncate">
                         {item.product ? item.product.name : "Belum terdaftar"}
                       </p>
-                      <p className="font-mono text-[10px] text-zinc-500">
+                      <p className="font-mono text-[11px] text-slate-500">
                         {item.barcode}
                       </p>
                     </div>
                     <div className="text-right shrink-0">
                       {item.product ? (
-                        <p className="font-mono font-black text-[#1E3FCF]">
+                        <p className="font-bold text-[#5B5CE6] tabular-nums">
                           {formatRupiah(item.product.sellPrice)}
                         </p>
                       ) : (
-                        <span className="inline-block px-1.5 py-0.5 border border-black bg-[#FFD400] text-[9px] font-black uppercase">
+                        <span className="inline-block px-2 py-0.5 rounded-full bg-[#FEF5E7] text-[#B45309] text-[10px] font-semibold">
                           Baru
                         </span>
                       )}
-                      <p className="text-[9px] font-mono text-zinc-500">
+                      <p className="text-[10px] font-mono text-slate-500">
                         {item.timestamp}
                       </p>
                     </div>
@@ -694,6 +908,7 @@ function RemoteScannerInner() {
           )}
         </>
       )}
+      </main>
     </div>
   );
 }
@@ -702,8 +917,8 @@ export default function RemoteScannerPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#FAF9F6] flex items-center justify-center p-6">
-          <Loader2 className="h-8 w-8 animate-spin text-[#1E3FCF]" />
+        <div className="min-h-[100dvh] bg-[#F5F7FF] flex items-center justify-center p-6">
+          <Loader2 className="h-8 w-8 animate-spin text-[#5B5CE6]" />
         </div>
       }
     >

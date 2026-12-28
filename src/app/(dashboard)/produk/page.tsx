@@ -754,7 +754,7 @@ export default function ProductsPage() {
                           <p className="text-xs font-semibold text-slate-600">
                             Seret gambar ke sini atau klik untuk upload
                           </p>
-                          <p className="text-[11px] text-slate-400 mt-0.5">Maks 2MB · JPG, PNG, WebP</p>
+                          <p className="text-[11px] text-slate-500 mt-0.5">Maks 2MB · JPG, PNG, WebP</p>
                         </>
                       ) : (
                         <div className="relative">
@@ -822,7 +822,7 @@ export default function ProductsPage() {
             <div className="relative flex-1 max-w-md">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
-                placeholder="Cari nama produk..."
+                placeholder="Cari nama atau barcode produk..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="h-10 w-full pl-10 pr-4 rounded-2xl bg-[#F8F9FE] border border-slate-200/80 text-xs font-medium text-[#151D3B] placeholder:text-slate-400 focus:border-[#5B5CE6] focus:bg-white focus:outline-none"
@@ -871,7 +871,7 @@ export default function ProductsPage() {
             <div className="text-center py-16 px-6">
               <Package className="h-12 w-12 mx-auto text-slate-300 mb-3" />
               <p className="text-sm font-bold text-slate-500">Belum ada produk</p>
-              <p className="text-xs text-slate-400 mt-1">Klik &ldquo;Tambah Produk&rdquo; untuk mulai menginput</p>
+              <p className="text-xs text-slate-500 mt-1">Klik &ldquo;Tambah Produk&rdquo; untuk mulai menginput</p>
             </div>
           ) : (
             <>
@@ -891,6 +891,8 @@ export default function ProductsPage() {
                             <img
                               src={product.imageUrl}
                               alt={product.name}
+                              width={48}
+                              height={48}
                               className="w-12 h-12 rounded-xl object-cover shrink-0 bg-[#F4EFEA]"
                             />
                           ) : (
@@ -902,9 +904,16 @@ export default function ProductsPage() {
                             <p className="font-bold text-sm text-[#151D3B] truncate">
                               {product.name}
                             </p>
-                            <span className="inline-block mt-0.5 px-2.5 py-0.5 rounded-full bg-white text-slate-500 font-medium text-[11px]">
-                              {product.category.name}
-                            </span>
+                            <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                              <span className="inline-block px-2.5 py-0.5 rounded-full bg-white text-slate-500 font-medium text-[11px]">
+                                {product.category.name}
+                              </span>
+                              {product.barcode && (
+                                <span className="inline-block font-mono text-[11px] text-slate-500">
+                                  {product.barcode}
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </div>
                         {isLow ? (
@@ -921,19 +930,19 @@ export default function ProductsPage() {
 
                       <div className="grid grid-cols-3 gap-2 py-2.5 px-3 rounded-xl bg-white text-center">
                         <div>
-                          <p className="text-[10px] text-slate-400 font-medium">Beli</p>
+                          <p className="text-[10px] text-slate-500 font-medium">Beli</p>
                           <p className="text-xs font-semibold text-slate-600 tabular-nums">
                             {formatRupiah(product.buyPrice)}
                           </p>
                         </div>
                         <div>
-                          <p className="text-[10px] text-slate-400 font-medium">Jual</p>
+                          <p className="text-[10px] text-slate-500 font-medium">Jual</p>
                           <p className="text-xs font-bold text-[#5B5CE6] tabular-nums">
                             {formatRupiah(product.sellPrice)}
                           </p>
                         </div>
                         <div>
-                          <p className="text-[10px] text-slate-400 font-medium">Stok</p>
+                          <p className="text-[10px] text-slate-500 font-medium">Stok</p>
                           <p className="text-xs font-bold text-[#151D3B] tabular-nums">
                             {product.stock} {product.unit}
                           </p>
@@ -943,16 +952,16 @@ export default function ProductsPage() {
                       <div className="flex justify-end gap-2">
                         <button
                           onClick={() => handleEdit(product)}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white text-[#151D3B] font-semibold text-xs border border-slate-200 cursor-pointer"
+                          className="inline-flex min-h-[44px] items-center gap-1.5 px-4 py-2 rounded-full bg-white text-[#151D3B] font-semibold text-xs border border-slate-200"
                         >
-                          <Edit className="h-3.5 w-3.5" />
+                          <Edit className="h-3.5 w-3.5" aria-hidden="true" />
                           Edit
                         </button>
                         <button
                           onClick={() => setDeleteId(product.id)}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FDE8E8] text-[#EF4444] font-semibold text-xs cursor-pointer"
+                          className="inline-flex min-h-[44px] items-center gap-1.5 px-4 py-2 rounded-full bg-[#FDE8E8] text-[#EF4444] font-semibold text-xs"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                           Hapus
                         </button>
                       </div>
@@ -986,6 +995,8 @@ export default function ProductsPage() {
                               <img
                                 src={product.imageUrl}
                                 alt={product.name}
+                                width={40}
+                                height={40}
                                 className="w-10 h-10 rounded-xl object-cover shrink-0 bg-[#F4EFEA]"
                               />
                             ) : (
@@ -993,9 +1004,16 @@ export default function ProductsPage() {
                                 <Package className="h-4.5 w-4.5" />
                               </div>
                             )}
-                            <span className="font-semibold text-sm text-[#151D3B]">
-                              {product.name}
-                            </span>
+                            <div className="min-w-0">
+                              <span className="font-semibold text-sm text-[#151D3B] block">
+                                {product.name}
+                              </span>
+                              {product.barcode && (
+                                <span className="font-mono text-[11px] text-slate-500 block">
+                                  {product.barcode}
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </td>
                         <td className="py-3.5 px-4">
@@ -1013,7 +1031,7 @@ export default function ProductsPage() {
                           <span className="text-xs font-bold text-[#151D3B] tabular-nums">
                             {product.stock} {product.unit}
                           </span>
-                          <span className="block text-[10px] text-slate-400">
+                          <span className="block text-[10px] text-slate-500">
                             Min {product.minStock}
                           </span>
                         </td>

@@ -46,3 +46,6 @@ dev.log
 
 # local sqlite database
 data/*.db*
+
+# local self-signed TLS certs
+.certs/

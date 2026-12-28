@@ -10,7 +10,7 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "KasirQu — Point of Sale Modern",
+  title: "KasirQu: Point of Sale Toko",
   description: "Aplikasi Kasir Modern & Manajemen Toko Sembako",
 };
 

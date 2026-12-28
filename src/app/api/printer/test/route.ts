@@ -37,7 +37,7 @@ export async function POST(request: Request) {
         ok: true,
         mode: "browser",
         useBrowserPrint: true,
-        message: "Mode Browser Print aktif — gunakan tombol cetak di Kasir",
+        message: "Mode Browser Print aktif: gunakan tombol cetak di Kasir",
       });
     }
 

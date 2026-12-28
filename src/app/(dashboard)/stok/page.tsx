@@ -187,7 +187,7 @@ export default function StockPage() {
           }}
         >
           <DialogTrigger asChild>
-            <button className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#151D3B] hover:bg-[#1E293B] text-white font-semibold text-xs shadow-md transition-all cursor-pointer">
+            <button className="inline-flex min-h-[44px] items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#151D3B] hover:bg-[#1E293B] text-white font-semibold text-xs shadow-md transition-all">
               <Plus className="h-4 w-4" />
               Catat Stok
             </button>
@@ -338,7 +338,7 @@ export default function StockPage() {
       <div className="rounded-[28px] bg-white border border-slate-200/70 shadow-[0_6px_24px_-6px_rgba(91,92,230,0.08)] overflow-hidden">
         <div className="px-6 py-4.5 border-b border-slate-100 flex items-center justify-between">
           <h2 className="font-bold text-sm text-[#151D3B]">Riwayat Mutasi Stok</h2>
-          <span className="text-xs text-slate-400">{stockLogs.length} catatan terbaru</span>
+          <span className="text-xs text-slate-500">{stockLogs.length} catatan terbaru</span>
         </div>
 
         <div className="overflow-x-auto">
@@ -352,7 +352,7 @@ export default function StockPage() {
             <div className="text-center py-16 px-6">
               <Boxes className="h-12 w-12 mx-auto text-slate-300 mb-3" />
               <p className="text-sm font-bold text-slate-500">Belum ada riwayat stok</p>
-              <p className="text-xs text-slate-400 mt-1">
+              <p className="text-xs text-slate-500 mt-1">
                 Klik &ldquo;Catat Stok&rdquo; untuk menginput mutasi barang
               </p>
             </div>
@@ -366,7 +366,7 @@ export default function StockPage() {
                       {typeBadge(log.type)}
                     </div>
                     <div className="flex items-center justify-between text-xs pt-1">
-                      <span className="text-slate-400">Jumlah</span>
+                      <span className="text-slate-500">Jumlah</span>
                       <span className="font-bold text-[#151D3B] tabular-nums">
                         {log.quantity} {log.product.unit}
                       </span>
@@ -376,7 +376,7 @@ export default function StockPage() {
                         {log.note}
                       </p>
                     )}
-                    <p className="text-[11px] text-slate-400 text-right">
+                    <p className="text-[11px] text-slate-500 text-right">
                       {formatDateTime(log.createdAt)}
                     </p>
                   </div>
@@ -403,8 +403,8 @@ export default function StockPage() {
                       <td className="py-3.5 px-4 text-sm font-bold text-[#151D3B] text-right tabular-nums">
                         {log.quantity} {log.product.unit}
                       </td>
-                      <td className="py-3.5 px-4 text-xs text-slate-500">{log.note || "—"}</td>
-                      <td className="py-3.5 px-6 text-xs text-slate-400 text-right tabular-nums">
+                      <td className="py-3.5 px-4 text-xs text-slate-500">{log.note || "-"}</td>
+                      <td className="py-3.5 px-6 text-xs text-slate-500 text-right tabular-nums">
                         {formatDateTime(log.createdAt)}
                       </td>
                     </tr>
