@@ -469,11 +469,11 @@ export default function KasirPage() {
   }
 
   return (
-    <div className="flex flex-col xl:flex-row gap-6 h-auto xl:h-[calc(100dvh-4.5rem)] overflow-visible xl:overflow-hidden pb-20 xl:pb-0">
+    <div className="flex flex-col xl:flex-row gap-6 h-auto xl:h-[calc(100dvh-4.5rem)] overflow-visible xl:overflow-hidden pb-36 md:pb-24 xl:pb-0">
       {/* Left: Product Catalog */}
       <div className="flex-1 flex flex-col gap-4 min-w-0">
         {/* Top Search Bar + Scanner Toolbar */}
-        <div className="flex flex-col sm:flex-row gap-2.5">
+        <div className="flex flex-col lg:flex-row gap-2.5">
           <div className="relative flex-1 min-w-0">
             <Search className="pointer-events-none absolute left-4 top-1/2 z-10 h-4.5 w-4.5 -translate-y-1/2 text-slate-500" aria-hidden="true" />
             <input
@@ -518,7 +518,7 @@ export default function KasirPage() {
         </div>
 
         {/* Category Pill Chips */}
-        <div className="flex gap-2 overflow-x-auto pb-1">
+        <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
           <button
             onClick={() => setCategoryFilter("all")}
             className={cn(
@@ -775,7 +775,7 @@ export default function KasirPage() {
                       {/* Rounded Square Thumbnail */}
                       <div
                         className={cn(
-                          "h-16 w-16 rounded-xl overflow-hidden shrink-0 flex items-center justify-center",
+                          "h-14 w-14 sm:h-16 sm:w-16 rounded-xl overflow-hidden shrink-0 flex items-center justify-center",
                           item.imageUrl ? "bg-[#F4EFEA]" : getSoftBg(item.categoryName || "")
                         )}
                       >
@@ -817,11 +817,11 @@ export default function KasirPage() {
                         </div>
 
                         {/* Pill Quantity Stepper (- 2 +) + Optional Discount */}
-                        <div className="flex items-center justify-between gap-2 mt-2.5">
-                          <div className="inline-flex items-center rounded-xl bg-[#F3F4F6] px-1 py-0.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2 mt-2.5">
+                          <div className="inline-flex items-center rounded-xl bg-[#F3F4F6] px-1 py-0.5 shrink-0">
                             <button
                               onClick={() => updateQuantity(item.productId, item.quantity - 1)}
-                              className="flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-lg text-[#111827] hover:bg-white transition-colors"
+                              className="flex h-8 w-8 items-center justify-center rounded-lg text-[#111827] hover:bg-white transition-colors"
                               aria-label="Kurangi jumlah"
                             >
                               <Minus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -831,23 +831,24 @@ export default function KasirPage() {
                             </span>
                             <button
                               onClick={() => updateQuantity(item.productId, item.quantity + 1)}
-                              className="flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-lg text-[#111827] hover:bg-white transition-colors"
+                              className="flex h-8 w-8 items-center justify-center rounded-lg text-[#111827] hover:bg-white transition-colors"
                               aria-label="Tambah jumlah"
                             >
                               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
                           </div>
 
-                          <div className="flex items-center gap-1">
-                            <Tag className="h-3 w-3 text-slate-400" />
+                          <div className="flex items-center gap-1 min-w-0">
+                            <Tag className="h-3 w-3 text-slate-500 shrink-0" aria-hidden="true" />
                             <input
                               type="number"
                               min="0"
+                              aria-label={`Diskon ${item.name}`}
                               value={item.discount || ""}
                               onChange={(e) =>
                                 updateDiscount(item.productId, parseFloat(e.target.value) || 0)
                               }
-                              className="h-6 w-16 rounded-lg bg-[#F8F9FE] border border-slate-200 px-1.5 text-[11px] text-right font-medium text-[#151D3B] tabular-nums focus:border-[#5B5CE6] focus:outline-none"
+                              className="h-8 w-20 min-w-0 rounded-lg bg-[#F8F9FE] border border-slate-200 px-2 text-[11px] text-right font-medium text-[#151D3B] tabular-nums focus:border-[#5B5CE6] focus:outline-none"
                               placeholder="Diskon"
                             />
                           </div>

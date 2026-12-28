@@ -201,26 +201,26 @@ export default function LaporanPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 sm:flex w-full sm:w-auto gap-2">
           <button
             onClick={() => window.open("/api/reports/export?type=transactions", "_blank")}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-white border border-slate-200/80 text-xs font-semibold text-[#151D3B] hover:bg-[#F5F7FF] shadow-2xs transition-colors cursor-pointer"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 px-3.5 sm:px-4 py-2.5 rounded-full bg-white border border-slate-200/80 text-xs font-semibold text-[#151D3B] hover:bg-[#F5F7FF] shadow-2xs transition-colors"
           >
-            <FileDown className="h-4 w-4 text-[#5B5CE6]" />
-            Export Transaksi
+            <FileDown className="h-4 w-4 text-[#5B5CE6] shrink-0" aria-hidden="true" />
+            <span className="truncate">Export Transaksi</span>
           </button>
           <button
             onClick={() => window.open("/api/reports/export?type=debts", "_blank")}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-white border border-slate-200/80 text-xs font-semibold text-[#151D3B] hover:bg-[#F5F7FF] shadow-2xs transition-colors cursor-pointer"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 px-3.5 sm:px-4 py-2.5 rounded-full bg-white border border-slate-200/80 text-xs font-semibold text-[#151D3B] hover:bg-[#F5F7FF] shadow-2xs transition-colors"
           >
-            <FileDown className="h-4 w-4 text-[#5B5CE6]" />
-            Export Utang
+            <FileDown className="h-4 w-4 text-[#5B5CE6] shrink-0" aria-hidden="true" />
+            <span className="truncate">Export Utang</span>
           </button>
         </div>
       </div>
 
-      {/* Pill Tab Filter (Reference Image 1 Analytics: Overview / Productivity / Goals) */}
-      <div className="inline-flex items-center gap-1.5 rounded-full bg-white p-1.5 border border-slate-200/70 shadow-2xs">
+      {/* Pill Tab Filter */}
+      <div className="grid grid-cols-3 sm:inline-flex w-full sm:w-auto items-center gap-1 rounded-full bg-white p-1.5 border border-slate-200/70 shadow-2xs">
         {[
           { id: "daily", label: "Harian" },
           { id: "weekly", label: "Mingguan" },
@@ -230,7 +230,7 @@ export default function LaporanPage() {
             key={tab.id}
             onClick={() => setRange(tab.id)}
             className={cn(
-              "px-5 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer",
+              "min-h-[40px] px-3 sm:px-5 py-2 rounded-full text-xs font-semibold transition-all text-center",
               range === tab.id
                 ? "bg-[#5B5CE6] text-white shadow-[0_4px_14px_-3px_rgba(91,92,230,0.5)]"
                 : "text-slate-500 hover:text-[#151D3B]"

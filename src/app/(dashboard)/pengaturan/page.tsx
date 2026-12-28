@@ -318,7 +318,7 @@ export default function SettingsPage() {
                   key={m.id}
                   type="button"
                   onClick={() => setSettings({ ...settings, printerMode: m.id as SettingsData["printerMode"] })}
-                  className={`rounded-2xl border p-3.5 text-left transition-all cursor-pointer ${
+                  className={`min-h-[44px] rounded-2xl border p-3.5 text-left transition-all ${
                     settings.printerMode === m.id
                       ? "border-[#5B5CE6] bg-[#EEF0FF] text-[#151D3B] ring-2 ring-[#5B5CE6]/20"
                       : "border-slate-200 bg-[#F8F9FE] text-slate-600 hover:bg-slate-100"
@@ -412,7 +412,7 @@ export default function SettingsPage() {
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-4 pt-5 text-xs font-medium text-[#151D3B]">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 sm:gap-4 pt-2 sm:pt-5 text-xs font-medium text-[#151D3B]">
               <label className="inline-flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"

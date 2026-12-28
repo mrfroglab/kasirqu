@@ -286,24 +286,24 @@ export default function DashboardPage() {
       </div>
 
       {/* 4-Column Stat Cards */}
-      <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3.5 sm:gap-4 grid-cols-2 lg:grid-cols-4">
         {statCards.map((card) => (
           <div
             key={card.title}
-            className="rounded-3xl bg-white p-5 border border-slate-200/70 shadow-[0_4px_20px_-4px_rgba(91,92,230,0.06)] flex items-center gap-3.5"
+            className="rounded-3xl bg-white p-4 sm:p-5 border border-slate-200/70 shadow-[0_4px_20px_-4px_rgba(91,92,230,0.06)] flex flex-col items-start gap-2.5 sm:flex-row sm:items-center sm:gap-3.5 min-w-0"
           >
             <div
               className={cn(
-                "flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl",
+                "flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-2xl",
                 card.iconBg,
                 card.iconColor
               )}
             >
-              <card.icon className="h-5 w-5" />
+              <card.icon className="h-5 w-5" aria-hidden="true" />
             </div>
-            <div className="min-w-0">
-              <p className="text-xs font-medium text-slate-500 truncate">{card.title}</p>
-              <p className="text-base sm:text-lg font-extrabold text-[#151D3B] mt-0.5 tabular-nums truncate">
+            <div className="min-w-0 w-full">
+              <p className="text-xs font-medium text-slate-500 leading-snug">{card.title}</p>
+              <p className="text-base sm:text-lg font-extrabold text-[#151D3B] mt-0.5 tabular-nums break-words">
                 {card.value}
               </p>
             </div>

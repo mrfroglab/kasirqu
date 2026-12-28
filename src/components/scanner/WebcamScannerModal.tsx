@@ -278,8 +278,8 @@ export function WebcamScannerModal({
         onOpenChange(next);
       }}
     >
-      <DialogContent className="rounded-3xl border border-slate-200/80 bg-white shadow-2xl text-[#151D3B] max-w-xl p-6">
-        <DialogHeader className="text-left">
+      <DialogContent className="w-[calc(100vw-1.5rem)] max-w-xl p-4 sm:p-6 max-h-[90dvh] overflow-y-auto overflow-x-hidden text-[#151D3B]">
+        <DialogHeader className="text-left pr-8">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#EEF0FF] text-[#5B5CE6] shrink-0">
               <Camera className="h-5 w-5" />
@@ -308,7 +308,7 @@ export function WebcamScannerModal({
                 id="webcam-camera-select"
                 value={selectedCameraId}
                 onChange={(e) => setSelectedCameraId(e.target.value)}
-                className="flex-1 min-w-0 h-11 px-3.5 rounded-2xl border border-slate-200 bg-[#F8F9FE] text-[#151D3B] font-medium text-xs focus:border-[#5B5CE6] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#5B5CE6]/10"
+                className="w-0 min-w-0 flex-1 h-11 px-3.5 rounded-2xl border border-slate-200 bg-[#F8F9FE] text-[#151D3B] font-medium text-xs focus:border-[#5B5CE6] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#5B5CE6]/10"
               >
                 {cameras.map((cam) => (
                   <option key={cam.id} value={cam.id}>

@@ -509,7 +509,7 @@ function RemoteScannerInner() {
   };
 
   return (
-    <div className="min-h-[100dvh] bg-[#F5F7FF] text-[#151D3B] font-sans px-3.5 py-4 pb-[max(2.5rem,env(safe-area-inset-bottom))] max-w-md mx-auto space-y-3.5">
+    <div className="min-h-[100dvh] w-full overflow-x-hidden bg-[#F5F7FF] text-[#151D3B] font-sans px-3.5 py-4 pb-[max(2.5rem,env(safe-area-inset-bottom))] max-w-md mx-auto space-y-3.5">
       {/* Hidden temp mount for photo barcode decoding */}
       <div id="photo-scanner-temp" className="hidden" aria-hidden="true" />
       <input
@@ -561,11 +561,11 @@ function RemoteScannerInner() {
       </header>
 
       {/* Pairing Code Input (shown when missing or invalid) */}
-      <main className="space-y-3.5">
+      <main className="space-y-3.5 min-w-0">
       {(!activeSession || connectionState === "invalid") && (
         <form
           onSubmit={handleConnectPairing}
-          className="rounded-[24px] bg-white border border-slate-200/70 shadow-[0_6px_24px_-6px_rgba(91,92,230,0.08)] p-5 space-y-3.5"
+          className="rounded-[24px] bg-white border border-slate-200/70 shadow-[0_6px_24px_-6px_rgba(91,92,230,0.08)] p-4 sm:p-5 space-y-3.5 min-w-0"
         >
           <div>
             <h2 className="font-bold text-sm text-[#151D3B]">
@@ -575,17 +575,17 @@ function RemoteScannerInner() {
               Lihat 6 karakter kode di menu Kasir → Scan HP pada komputer.
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-2 min-w-0">
             <input
               value={sessionInput}
               onChange={(e) => setSessionInput(e.target.value.toUpperCase())}
               placeholder="Contoh: KSR842"
               maxLength={8}
-              className="flex-1 h-12 px-4 rounded-2xl border border-slate-200 bg-[#F8F9FE] font-mono font-bold text-base uppercase tracking-widest text-[#151D3B] focus:border-[#5B5CE6] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#5B5CE6]/10"
+              className="w-0 min-w-0 flex-1 h-12 px-3.5 rounded-2xl border border-slate-200 bg-[#F8F9FE] font-mono font-bold text-base uppercase tracking-wider sm:tracking-widest text-[#151D3B] focus:border-[#5B5CE6] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#5B5CE6]/10"
             />
             <button
               type="submit"
-              className="h-12 px-5 rounded-2xl bg-[#5B5CE6] hover:bg-[#4C4DD4] text-white font-semibold text-xs shadow-[0_8px_18px_-6px_rgba(91,92,230,0.5)] active:scale-[0.98] transition-all cursor-pointer"
+              className="shrink-0 h-12 px-5 rounded-2xl bg-[#5B5CE6] hover:bg-[#4C4DD4] text-white font-semibold text-xs shadow-[0_8px_18px_-6px_rgba(91,92,230,0.5)] active:scale-[0.98] transition-all cursor-pointer"
             >
               Sambung
             </button>
@@ -782,22 +782,22 @@ function RemoteScannerInner() {
           {/* Manual / Paste Barcode Input */}
           <form
             onSubmit={handleManualSubmit}
-            className="rounded-[24px] bg-white border border-slate-200/70 shadow-[0_6px_24px_-6px_rgba(91,92,230,0.08)] p-4 space-y-2.5"
+            className="rounded-[24px] bg-white border border-slate-200/70 shadow-[0_6px_24px_-6px_rgba(91,92,230,0.08)] p-4 space-y-2.5 min-w-0"
           >
             <label className="block text-xs font-semibold text-slate-600">
               Input Manual / Paste Barcode
             </label>
-            <div className="flex gap-2">
+            <div className="flex gap-2 min-w-0">
               <input
                 value={manualBarcode}
                 onChange={(e) => setManualBarcode(e.target.value)}
-                placeholder="Ketik atau tempel angka barcode..."
-                className="flex-1 h-11 px-4 rounded-2xl border border-slate-200 bg-[#F8F9FE] font-mono text-sm font-medium text-[#151D3B] focus:border-[#5B5CE6] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#5B5CE6]/10"
+                placeholder="Ketik / paste barcode..."
+                className="w-0 min-w-0 flex-1 h-11 px-3.5 rounded-2xl border border-slate-200 bg-[#F8F9FE] font-mono text-sm font-medium text-[#151D3B] focus:border-[#5B5CE6] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#5B5CE6]/10"
               />
               <button
                 type="submit"
                 disabled={emitting || !manualBarcode.trim()}
-                className="h-11 px-4 rounded-2xl bg-[#151D3B] hover:bg-[#1E293B] text-white font-semibold text-xs disabled:opacity-45 cursor-pointer inline-flex items-center gap-1.5 transition-colors"
+                className="shrink-0 h-11 px-4 rounded-2xl bg-[#151D3B] hover:bg-[#1E293B] text-white font-semibold text-xs disabled:opacity-45 cursor-pointer inline-flex items-center gap-1.5 transition-colors"
               >
                 <Send className="h-3.5 w-3.5" />
                 Kirim

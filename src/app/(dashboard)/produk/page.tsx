@@ -592,7 +592,7 @@ export default function ProductsPage() {
                 Tambah Produk
               </button>
             </DialogTrigger>
-            <DialogContent className="rounded-3xl border border-slate-200/80 bg-white shadow-2xl text-[#151D3B] max-w-lg max-h-[90vh] overflow-y-auto">
+            <DialogContent className="rounded-3xl border border-slate-200/80 bg-white shadow-2xl text-[#151D3B] max-w-lg max-h-[88dvh] overflow-y-auto overflow-x-hidden">
               <DialogHeader>
                 <DialogTitle className="text-lg font-bold text-[#151D3B]">
                   {editingProduct ? "Edit Produk" : "Tambah Produk Baru"}
@@ -615,18 +615,18 @@ export default function ProductsPage() {
                   <label className="text-xs font-semibold text-slate-600 block">
                     Barcode / SKU (Opsional)
                   </label>
-                  <div className="flex gap-2">
+                  <div className="flex gap-2 min-w-0">
                     <input
                       {...form.register("barcode")}
                       placeholder="Contoh: 8999999000011"
-                      className="flex-1 px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-[#F8F9FE] text-xs font-mono font-medium text-[#151D3B] focus:border-[#5B5CE6] focus:bg-white focus:outline-none"
+                      className="w-0 min-w-0 flex-1 px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-[#F8F9FE] text-xs font-mono font-medium text-[#151D3B] focus:border-[#5B5CE6] focus:bg-white focus:outline-none"
                     />
                     <button
                       type="button"
                       onClick={() => setIsBarcodeScannerOpen(true)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-[#EEF0FF] text-[#5B5CE6] hover:bg-[#E0E3FF] text-xs font-semibold cursor-pointer whitespace-nowrap"
+                      className="shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-[#EEF0FF] text-[#5B5CE6] hover:bg-[#E0E3FF] text-xs font-semibold whitespace-nowrap"
                     >
-                      <Camera className="h-3.5 w-3.5" />
+                      <Camera className="h-3.5 w-3.5" aria-hidden="true" />
                       Scan
                     </button>
                   </div>
@@ -829,7 +829,7 @@ export default function ProductsPage() {
               />
             </div>
 
-            <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+            <div className="flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
               <button
                 onClick={() => setCategoryFilter("all")}
                 className={cn(

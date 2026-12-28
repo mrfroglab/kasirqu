@@ -123,8 +123,8 @@ export function MobileScannerModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-3xl border border-slate-200/80 bg-white shadow-2xl text-[#151D3B] max-w-xl p-6 max-h-[92vh] overflow-y-auto">
-        <DialogHeader className="text-left">
+      <DialogContent className="w-[calc(100vw-1.5rem)] max-w-xl p-4 sm:p-6 max-h-[90dvh] overflow-y-auto overflow-x-hidden text-[#151D3B]">
+        <DialogHeader className="text-left pr-8">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#EEF0FF] text-[#5B5CE6] shrink-0">
               <Smartphone className="h-5 w-5" />
@@ -148,15 +148,15 @@ export function MobileScannerModal({
             </p>
           </div>
         ) : data ? (
-          <div className="space-y-4 pt-1">
+          <div className="space-y-4 pt-1 min-w-0 max-w-full">
             {/* Dark Navy Pairing Code Card */}
-            <div className="rounded-2xl bg-gradient-to-br from-[#151D3B] via-[#1B254B] to-[#232F5E] text-white p-4 shadow-[0_12px_28px_-10px_rgba(21,29,59,0.45)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
+            <div className="rounded-2xl bg-gradient-to-br from-[#151D3B] via-[#1B254B] to-[#232F5E] text-white p-3.5 sm:p-4 shadow-[0_12px_28px_-10px_rgba(21,29,59,0.45)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0 max-w-full">
+              <div className="min-w-0">
                 <p className="text-[11px] font-medium text-slate-300">
                   Kode Pairing Aktif
                 </p>
                 <div className="flex items-center gap-2 mt-1">
-                  <span className="font-mono text-2xl font-extrabold tracking-[0.22em]">
+                  <span className="font-mono text-xl sm:text-2xl font-extrabold tracking-[0.16em] sm:tracking-[0.22em]">
                     {data.sessionId}
                   </span>
                   <button
@@ -214,29 +214,29 @@ export function MobileScannerModal({
             </div>
 
             {/* Connection Mode Tabs */}
-            <Tabs defaultValue="wifi" className="w-full">
+            <Tabs defaultValue="wifi" className="w-full min-w-0 max-w-full">
               {!data.isProductionHttps && (
-                <TabsList className="grid w-full grid-cols-2 h-auto p-1 rounded-2xl bg-[#F5F7FF] border border-slate-200/70">
+                <TabsList className="grid w-full grid-cols-2 h-auto p-1 gap-1 rounded-2xl bg-[#F5F7FF] border border-slate-200/70">
                   <TabsTrigger
                     value="wifi"
-                    className="flex min-h-[44px] items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-xl text-slate-600 data-[state=active]:bg-[#5B5CE6] data-[state=active]:text-white data-[state=active]:shadow-sm"
+                    className="flex min-h-[44px] items-center justify-center gap-1.5 px-2 py-2 text-[11px] sm:text-xs font-semibold rounded-xl text-center leading-tight whitespace-normal text-slate-600 data-[state=active]:bg-[#5B5CE6] data-[state=active]:text-white data-[state=active]:shadow-sm"
                   >
-                    <Wifi className="h-3.5 w-3.5" aria-hidden="true" />
-                    WiFi HTTPS (iPhone &amp; Android)
+                    <Wifi className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>WiFi HTTPS</span>
                   </TabsTrigger>
                   <TabsTrigger
                     value="usb"
-                    className="flex min-h-[44px] items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-xl text-slate-600 data-[state=active]:bg-[#5B5CE6] data-[state=active]:text-white data-[state=active]:shadow-sm"
+                    className="flex min-h-[44px] items-center justify-center gap-1.5 px-2 py-2 text-[11px] sm:text-xs font-semibold rounded-xl text-center leading-tight whitespace-normal text-slate-600 data-[state=active]:bg-[#5B5CE6] data-[state=active]:text-white data-[state=active]:shadow-sm"
                   >
-                    <Usb className="h-3.5 w-3.5" aria-hidden="true" />
-                    USB Android (ADB)
+                    <Usb className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>USB Android</span>
                   </TabsTrigger>
                 </TabsList>
               )}
 
               {/* WiFi / Production HTTPS Tab */}
-              <TabsContent value="wifi" className="mt-3 space-y-3">
-                <div className="rounded-2xl bg-[#F8F9FE] border border-slate-200/70 p-4 flex flex-col sm:flex-row items-center gap-4">
+              <TabsContent value="wifi" className="mt-3 space-y-3 min-w-0 max-w-full">
+                <div className="rounded-2xl bg-[#F8F9FE] border border-slate-200/70 p-3.5 sm:p-4 flex flex-col sm:flex-row items-center gap-3.5 sm:gap-4 min-w-0">
                   <div className="rounded-2xl bg-white p-2.5 border border-slate-200/80 shadow-sm shrink-0">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -244,7 +244,7 @@ export function MobileScannerModal({
                       alt="QR Scanner HTTPS"
                       width={144}
                       height={144}
-                      className="w-36 h-36 block"
+                      className="w-32 h-32 sm:w-36 sm:h-36 block"
                     />
                   </div>
                   <div className="space-y-2 text-xs min-w-0 flex-1 w-full">
@@ -281,12 +281,12 @@ export function MobileScannerModal({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 min-w-0 w-full">
                   <input
                     readOnly
                     aria-label="URL Scanner HTTPS"
                     value={data.httpsUrl || data.wifiUrl}
-                    className="flex-1 min-w-0 h-11 px-3.5 rounded-2xl border border-slate-200 bg-[#F8F9FE] font-mono text-[11px] text-[#151D3B]"
+                    className="w-0 min-w-0 flex-1 h-11 px-3 rounded-2xl border border-slate-200 bg-[#F8F9FE] font-mono text-[11px] text-[#151D3B]"
                   />
                   <button
                     type="button"
@@ -318,8 +318,8 @@ export function MobileScannerModal({
                 </div>
 
                 {!data.isProductionHttps && data.wifiUrl !== data.httpsUrl && (
-                  <div className="rounded-2xl bg-[#FEF5E7] border border-[#D97706]/20 px-3.5 py-2 text-[11px] text-[#92400E] flex items-center justify-between gap-3">
-                    <span className="min-w-0 truncate">
+                  <div className="rounded-2xl bg-[#FEF5E7] border border-[#D97706]/20 px-3 py-2 text-[11px] text-[#92400E] flex items-center justify-between gap-2 min-w-0 max-w-full overflow-hidden">
+                    <span className="min-w-0 flex-1 truncate">
                       Alternatif HTTP (Foto/Manual):{" "}
                       <span className="font-mono">{data.wifiUrl}</span>
                     </span>
@@ -338,8 +338,8 @@ export function MobileScannerModal({
 
               {/* USB ADB Reverse Tab */}
               {!data.isProductionHttps && (
-                <TabsContent value="usb" className="mt-3 space-y-3">
-                  <div className="rounded-2xl bg-[#F8F9FE] border border-slate-200/70 p-4 flex flex-col sm:flex-row items-center gap-4">
+                <TabsContent value="usb" className="mt-3 space-y-3 min-w-0 max-w-full">
+                  <div className="rounded-2xl bg-[#F8F9FE] border border-slate-200/70 p-3.5 sm:p-4 flex flex-col sm:flex-row items-center gap-3.5 sm:gap-4 min-w-0">
                     <div className="rounded-2xl bg-white p-2.5 border border-slate-200/80 shadow-sm shrink-0">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
@@ -347,7 +347,7 @@ export function MobileScannerModal({
                         alt="QR Scanner USB Android"
                         width={144}
                         height={144}
-                        className="w-36 h-36 block"
+                        className="w-32 h-32 sm:w-36 sm:h-36 block"
                       />
                     </div>
                     <div className="space-y-2 text-xs min-w-0 flex-1 w-full">
@@ -387,12 +387,12 @@ export function MobileScannerModal({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 min-w-0 w-full">
                     <input
                       readOnly
                       aria-label="URL Scanner USB"
                       value={data.adbUrl}
-                      className="flex-1 min-w-0 h-11 px-3.5 rounded-2xl border border-slate-200 bg-[#F8F9FE] font-mono text-[11px] text-[#151D3B]"
+                      className="w-0 min-w-0 flex-1 h-11 px-3 rounded-2xl border border-slate-200 bg-[#F8F9FE] font-mono text-[11px] text-[#151D3B]"
                     />
                     <button
                       type="button"
