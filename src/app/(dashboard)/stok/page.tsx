@@ -1,11 +1,24 @@
 "use client";
 
 import { useState, useEffect, useMemo, useRef } from "react";
-import { Plus, Package2, ArrowDown, ArrowUp, Settings2, Search, ChevronDown, Check } from "lucide-react";
+import { Plus, Boxes, ArrowDown, ArrowUp, Settings2, Search, ChevronDown, Check } from "lucide-react";
 import { formatDateTime, cn } from "@/lib/utils";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from "@/components/ui/select";
 
 interface Product {
   id: string;
@@ -83,7 +96,9 @@ export default function StockPage() {
     }
   };
 
-  useEffect(() => { fetchData(); }, []);
+  useEffect(() => {
+    fetchData();
+  }, []);
 
   const handleSubmit = async () => {
     if (!formData.productId || !formData.quantity) {
@@ -118,30 +133,30 @@ export default function StockPage() {
 
   const typeBadge = (type: string) => {
     switch (type) {
-      case "IN": 
+      case "IN":
         return (
-          <span className="inline-flex items-center gap-1 border border-black bg-[#22C55E] text-white px-2 py-0.5 font-black uppercase text-[9px] rounded-none shadow-[1px_1px_0px_0px_rgba(0,0,0,1)]">
-            <ArrowDown className="h-3 w-3 stroke-[2.5px]" />
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F8F0] text-[#16A34A] px-2.5 py-1 font-semibold text-xs">
+            <ArrowDown className="h-3 w-3" />
             Masuk
           </span>
         );
-      case "OUT": 
+      case "OUT":
         return (
-          <span className="inline-flex items-center gap-1 border border-black bg-[#EF4444] text-white px-2 py-0.5 font-black uppercase text-[9px] rounded-none shadow-[1px_1px_0px_0px_rgba(0,0,0,1)]">
-            <ArrowUp className="h-3 w-3 stroke-[2.5px]" />
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#FDE8E8] text-[#EF4444] px-2.5 py-1 font-semibold text-xs">
+            <ArrowUp className="h-3 w-3" />
             Keluar
           </span>
         );
-      case "ADJUSTMENT": 
+      case "ADJUSTMENT":
         return (
-          <span className="inline-flex items-center gap-1 border border-black bg-[#1E3FCF] text-white px-2 py-0.5 font-black uppercase text-[9px] rounded-none shadow-[1px_1px_0px_0px_rgba(0,0,0,1)]">
-            <Settings2 className="h-3 w-3 stroke-[2.5px]" />
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF0FF] text-[#5B5CE6] px-2.5 py-1 font-semibold text-xs">
+            <Settings2 className="h-3 w-3" />
             Adjust
           </span>
         );
-      default: 
+      default:
         return (
-          <span className="inline-flex items-center border border-black bg-zinc-500 text-white px-2 py-0.5 font-black uppercase text-[9px] rounded-none shadow-[1px_1px_0px_0px_rgba(0,0,0,1)]">
+          <span className="inline-flex items-center rounded-full bg-slate-100 text-slate-600 px-2.5 py-1 font-semibold text-xs">
             {type}
           </span>
         );
@@ -149,15 +164,18 @@ export default function StockPage() {
   };
 
   return (
-    <div className="space-y-6 text-black font-sans">
-      
-      {/* Header and Trigger */}
+    <div className="space-y-6">
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black uppercase tracking-widest">Stok</h1>
-          <p className="text-xs font-bold text-zinc-500 uppercase tracking-wide mt-1">Catat transaksi stok masuk/keluar produk</p>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#151D3B]">
+            Mutasi Stok
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Catat barang masuk, keluar, dan penyesuaian stok gudang
+          </p>
         </div>
-        
+
         <Dialog
           open={isDialogOpen}
           onOpenChange={(open) => {
@@ -169,49 +187,54 @@ export default function StockPage() {
           }}
         >
           <DialogTrigger asChild>
-            <button className="flex items-center gap-2 px-4 py-2.5 border-2 border-black bg-[#1E3FCF] text-white font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-blue-700 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer">
-              <Plus className="h-4.5 w-4.5 stroke-[2.5px]" />
+            <button className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#151D3B] hover:bg-[#1E293B] text-white font-semibold text-xs shadow-md transition-all cursor-pointer">
+              <Plus className="h-4 w-4" />
               Catat Stok
             </button>
           </DialogTrigger>
-          <DialogContent className="border-[3px] border-black bg-white shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] rounded-none text-black max-w-md overflow-visible">
+          <DialogContent className="rounded-3xl border border-slate-200/80 bg-white shadow-2xl text-[#151D3B] max-w-md overflow-visible">
             <DialogHeader>
-              <DialogTitle className="font-black text-lg uppercase tracking-wider text-black">CATAT STOK BARANG</DialogTitle>
+              <DialogTitle className="text-lg font-bold text-[#151D3B]">
+                Catat Mutasi Stok
+              </DialogTitle>
             </DialogHeader>
-            <div className="space-y-4 pt-2">
-              
-              {/* Product Select — live search */}
-              <div className="space-y-1">
-                <label className="text-xs font-black uppercase text-black block">Pilih Produk</label>
+            <div className="space-y-4 pt-1">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-600 block">Pilih Produk</label>
                 <div className="relative" ref={productBoxRef}>
                   <button
                     type="button"
                     onClick={() => setProductOpen((v) => !v)}
-                    className="flex h-10 w-full items-center justify-between border-2 border-black bg-white px-3 text-left text-xs font-bold text-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-zinc-50 focus:outline-none focus:bg-zinc-50 rounded-none cursor-pointer"
+                    className="flex h-10 w-full items-center justify-between rounded-2xl border border-slate-200 bg-[#F8F9FE] px-3.5 text-left text-xs font-medium text-[#151D3B] hover:bg-white cursor-pointer"
                   >
-                    <span className={cn("truncate", !selectedProduct && "text-zinc-500")}>
+                    <span className={cn("truncate", !selectedProduct && "text-slate-400")}>
                       {selectedProduct
                         ? `${selectedProduct.name} (Stok: ${selectedProduct.stock} ${selectedProduct.unit})`
                         : "Pilih produk..."}
                     </span>
-                    <ChevronDown className={cn("h-4 w-4 shrink-0 opacity-60 transition-transform", productOpen && "rotate-180")} />
+                    <ChevronDown
+                      className={cn(
+                        "h-4 w-4 shrink-0 text-slate-400 transition-transform",
+                        productOpen && "rotate-180"
+                      )}
+                    />
                   </button>
 
                   {productOpen && (
-                    <div className="absolute left-0 right-0 top-[calc(100%+4px)] z-50 border-2 border-black bg-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] rounded-none">
-                      <div className="relative border-b-2 border-black p-2">
-                        <Search className="pointer-events-none absolute left-4 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-black stroke-[2.5px]" />
+                    <div className="absolute left-0 right-0 top-[calc(100%+6px)] z-50 rounded-2xl border border-slate-200 bg-white shadow-xl overflow-hidden">
+                      <div className="relative border-b border-slate-100 p-2">
+                        <Search className="pointer-events-none absolute left-4.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                         <input
                           ref={productSearchRef}
                           value={productQuery}
                           onChange={(e) => setProductQuery(e.target.value)}
                           placeholder="Cari nama produk..."
-                          className="h-9 w-full border-2 border-black bg-white pl-8 pr-2 text-xs font-bold text-black focus:outline-none focus:bg-zinc-50 rounded-none"
+                          className="h-9 w-full rounded-xl bg-[#F8F9FE] pl-8 pr-2 text-xs font-medium text-[#151D3B] focus:outline-none"
                         />
                       </div>
-                      <div className="max-h-48 overflow-y-auto">
+                      <div className="max-h-48 overflow-y-auto p-1">
                         {filteredProducts.length === 0 ? (
-                          <p className="px-3 py-4 text-center text-[10px] font-black uppercase tracking-wider text-zinc-400">
+                          <p className="px-3 py-4 text-center text-xs text-slate-400">
                             Produk tidak ditemukan
                           </p>
                         ) : (
@@ -227,17 +250,17 @@ export default function StockPage() {
                                   setProductQuery("");
                                 }}
                                 className={cn(
-                                  "flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-bold hover:bg-zinc-100 cursor-pointer",
-                                  active && "bg-zinc-100"
+                                  "flex w-full items-center justify-between gap-2 px-3 py-2 rounded-xl text-left text-xs font-medium hover:bg-[#F5F7FF] cursor-pointer",
+                                  active && "bg-[#EEF0FF] text-[#5B5CE6] font-semibold"
                                 )}
                               >
                                 <span className="truncate">
                                   {p.name}{" "}
-                                  <span className="text-zinc-500 font-medium">
-                                    (Stok: {p.stock} {p.unit})
+                                  <span className="text-slate-400 font-normal">
+                                    ({p.stock} {p.unit})
                                   </span>
                                 </span>
-                                {active && <Check className="h-3.5 w-3.5 shrink-0 stroke-[2.5px]" />}
+                                {active && <Check className="h-3.5 w-3.5 shrink-0" />}
                               </button>
                             );
                           })
@@ -248,27 +271,27 @@ export default function StockPage() {
                 </div>
               </div>
 
-              {/* Type Select */}
-              <div className="space-y-1">
-                <label className="text-xs font-black uppercase text-black block">Tipe Pencatatan</label>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-600 block">Tipe Pencatatan</label>
                 <Select
                   value={formData.type}
                   onValueChange={(value) => setFormData({ ...formData, type: value })}
                 >
-                  <SelectTrigger className="w-full h-auto p-2.5 border-2 border-black bg-white text-black font-bold focus:outline-none focus:ring-0 focus:bg-zinc-50 rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-xs">
+                  <SelectTrigger className="w-full h-10 rounded-2xl border border-slate-200 bg-[#F8F9FE] text-xs font-medium text-[#151D3B]">
                     <SelectValue placeholder="Pilih tipe..." />
                   </SelectTrigger>
-                  <SelectContent className="border-2 border-black bg-white text-black font-bold rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
-                    <SelectItem value="IN" className="text-xs font-bold rounded-none">Stok Masuk</SelectItem>
-                    <SelectItem value="OUT" className="text-xs font-bold rounded-none">Stok Keluar</SelectItem>
-                    <SelectItem value="ADJUSTMENT" className="text-xs font-bold rounded-none">Penyesuaian (Adjustment)</SelectItem>
+                  <SelectContent className="rounded-2xl border border-slate-200 bg-white shadow-lg">
+                    <SelectItem value="IN" className="text-xs rounded-xl">Stok Masuk</SelectItem>
+                    <SelectItem value="OUT" className="text-xs rounded-xl">Stok Keluar</SelectItem>
+                    <SelectItem value="ADJUSTMENT" className="text-xs rounded-xl">
+                      Penyesuaian (Adjustment)
+                    </SelectItem>
                   </SelectContent>
                 </Select>
               </div>
 
-              {/* Quantity */}
-              <div className="space-y-1">
-                <label className="text-xs font-black uppercase text-black block">Jumlah Barang</label>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-600 block">Jumlah</label>
                 <input
                   type="number"
                   min="0.01"
@@ -276,33 +299,33 @@ export default function StockPage() {
                   value={formData.quantity}
                   onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
                   placeholder="0"
-                  className="w-full p-2.5 border-2 border-black bg-white text-black font-mono font-bold focus:outline-none focus:bg-zinc-50 rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-xs"
+                  className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-[#F8F9FE] text-xs font-bold tabular-nums text-[#151D3B] focus:border-[#5B5CE6] focus:bg-white focus:outline-none"
                 />
               </div>
 
-              {/* Note */}
-              <div className="space-y-1">
-                <label className="text-xs font-black uppercase text-black block">Catatan (Opsional)</label>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-600 block">
+                  Catatan (Opsional)
+                </label>
                 <input
                   value={formData.note}
                   onChange={(e) => setFormData({ ...formData, note: e.target.value })}
-                  placeholder="Contoh: restock supplier, void barang rusak..."
-                  className="w-full p-2 border-2 border-black bg-white text-black font-bold focus:outline-none focus:bg-zinc-50 rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-xs"
+                  placeholder="Contoh: restock supplier, barang rusak..."
+                  className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-[#F8F9FE] text-xs font-medium text-[#151D3B] focus:border-[#5B5CE6] focus:bg-white focus:outline-none"
                 />
               </div>
-
             </div>
-            <DialogFooter className="gap-2.5 pt-4">
-              <button 
+            <DialogFooter className="gap-2.5 pt-2">
+              <button
                 onClick={() => setIsDialogOpen(false)}
-                className="flex-1 py-2.5 border-2 border-black bg-white text-black font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-zinc-100 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+                className="flex-1 py-2.5 rounded-2xl border border-slate-200 bg-white text-slate-600 font-semibold text-xs hover:bg-slate-50 cursor-pointer"
               >
                 Batal
               </button>
-              <button 
-                onClick={handleSubmit} 
+              <button
+                onClick={handleSubmit}
                 disabled={isSubmitting}
-                className="flex-1 py-2.5 border-2 border-black bg-[#1E3FCF] text-white font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-blue-700 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
+                className="flex-1 py-2.5 rounded-2xl bg-[#5B5CE6] hover:bg-[#4C4DD4] text-white font-semibold text-xs disabled:opacity-50 cursor-pointer"
               >
                 {isSubmitting ? "Menyimpan..." : "Simpan Catatan"}
               </button>
@@ -311,76 +334,79 @@ export default function StockPage() {
         </Dialog>
       </div>
 
-      {/* Main Stock Logs Table */}
-      <div className="border-[3px] border-black bg-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] rounded-none">
-        
-        {/* Table Header */}
-        <div className="p-4 border-b-[3px] border-black flex items-center justify-between bg-white">
-          <h2 className="font-black text-sm uppercase tracking-wider text-black">RIWAYAT MUTASI STOK</h2>
+      {/* Stock Logs Card */}
+      <div className="rounded-[28px] bg-white border border-slate-200/70 shadow-[0_6px_24px_-6px_rgba(91,92,230,0.08)] overflow-hidden">
+        <div className="px-6 py-4.5 border-b border-slate-100 flex items-center justify-between">
+          <h2 className="font-bold text-sm text-[#151D3B]">Riwayat Mutasi Stok</h2>
+          <span className="text-xs text-slate-400">{stockLogs.length} catatan terbaru</span>
         </div>
 
-        {/* Table Content (Card List on Mobile, Table on Desktop) */}
-        <div className="p-0 overflow-x-auto">
+        <div className="overflow-x-auto">
           {loading ? (
-            <div className="p-6 space-y-4">
+            <div className="p-6 space-y-3">
               {[...Array(5)].map((_, i) => (
-                <div key={i} className="animate-pulse h-10 bg-zinc-200 rounded-none border border-black/10" />
+                <div key={i} className="h-12 rounded-2xl bg-slate-100 animate-pulse" />
               ))}
             </div>
           ) : stockLogs.length === 0 ? (
-            <div className="text-center py-16 text-zinc-400 p-6">
-              <Package2 className="h-12 w-12 mx-auto text-zinc-300 mb-3" />
-              <p className="text-xs font-black uppercase text-zinc-500 tracking-wider">Belum ada riwayat stok</p>
-              <p className="text-[10px] text-zinc-400 mt-1">Klik "+ Catat Stok" untuk menginput mutasi barang</p>
+            <div className="text-center py-16 px-6">
+              <Boxes className="h-12 w-12 mx-auto text-slate-300 mb-3" />
+              <p className="text-sm font-bold text-slate-500">Belum ada riwayat stok</p>
+              <p className="text-xs text-slate-400 mt-1">
+                Klik &ldquo;Catat Stok&rdquo; untuk menginput mutasi barang
+              </p>
             </div>
           ) : (
             <>
-              {/* Mobile Card List (md:hidden) */}
-              <div className="grid grid-cols-1 gap-3 p-3 md:hidden">
+              <div className="grid grid-cols-1 gap-3 p-4 md:hidden">
                 {stockLogs.map((log) => (
-                  <div
-                    key={log.id}
-                    className="border-2 border-black bg-white p-3.5 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] flex flex-col gap-2"
-                  >
+                  <div key={log.id} className="rounded-2xl bg-[#F8F9FE] p-4 space-y-2">
                     <div className="flex items-start justify-between gap-2">
-                      <p className="font-black text-xs uppercase text-black flex-1">{log.product.name}</p>
+                      <p className="font-bold text-sm text-[#151D3B]">{log.product.name}</p>
                       {typeBadge(log.type)}
                     </div>
-                    <div className="flex items-center justify-between text-xs font-mono border-t border-dashed border-black/20 pt-2 mt-1">
-                      <span className="text-[10px] text-zinc-500 font-sans uppercase font-bold">Mutasi Jumlah</span>
-                      <span className="font-black text-black">{log.quantity} {log.product.unit}</span>
+                    <div className="flex items-center justify-between text-xs pt-1">
+                      <span className="text-slate-400">Jumlah</span>
+                      <span className="font-bold text-[#151D3B] tabular-nums">
+                        {log.quantity} {log.product.unit}
+                      </span>
                     </div>
                     {log.note && (
-                      <p className="text-[10px] text-zinc-600 bg-zinc-50 p-1.5 border border-black/10 font-medium italic">
-                        "{log.note}"
+                      <p className="text-xs text-slate-500 bg-white rounded-xl p-2.5">
+                        {log.note}
                       </p>
                     )}
-                    <p className="text-[9px] font-mono font-bold text-zinc-400 text-right mt-1">
+                    <p className="text-[11px] text-slate-400 text-right">
                       {formatDateTime(log.createdAt)}
                     </p>
                   </div>
                 ))}
               </div>
 
-              {/* Desktop Table View */}
               <table className="hidden md:table w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b-[3px] border-black bg-zinc-50">
-                    <th className="p-3.5 text-xs font-black uppercase tracking-wider text-black border-r border-black/10">Nama Produk</th>
-                    <th className="p-3.5 text-xs font-black uppercase tracking-wider text-black border-r border-black/10">Tipe</th>
-                    <th className="p-3.5 text-xs font-black uppercase tracking-wider text-black border-r border-black/10 text-right">Jumlah</th>
-                    <th className="p-3.5 text-xs font-black uppercase tracking-wider text-black border-r border-black/10">Catatan</th>
-                    <th className="p-3.5 text-xs font-black uppercase tracking-wider text-black text-right">Tanggal & Waktu</th>
+                  <tr className="border-b border-slate-100 bg-[#F8F9FE]">
+                    <th className="py-3.5 px-6 text-xs font-semibold text-slate-500">Produk</th>
+                    <th className="py-3.5 px-4 text-xs font-semibold text-slate-500">Tipe</th>
+                    <th className="py-3.5 px-4 text-xs font-semibold text-slate-500 text-right">Jumlah</th>
+                    <th className="py-3.5 px-4 text-xs font-semibold text-slate-500">Catatan</th>
+                    <th className="py-3.5 px-6 text-xs font-semibold text-slate-500 text-right">Tanggal</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-slate-100">
                   {stockLogs.map((log) => (
-                    <tr key={log.id} className="border-b-2 border-black/10 hover:bg-zinc-50/50">
-                      <td className="p-3 text-xs font-bold uppercase text-black border-r border-black/10">{log.product.name}</td>
-                      <td className="p-3 text-xs border-r border-black/10">{typeBadge(log.type)}</td>
-                      <td className="p-3 text-xs font-mono font-black text-right text-black border-r border-black/10">{log.quantity} {log.product.unit}</td>
-                      <td className="p-3 text-xs font-medium text-zinc-600 border-r border-black/10">{log.note || "-"}</td>
-                      <td className="p-3 text-xs font-mono font-bold text-right text-zinc-500">{formatDateTime(log.createdAt)}</td>
+                    <tr key={log.id} className="hover:bg-[#F8F9FE]/70 transition-colors">
+                      <td className="py-3.5 px-6 text-sm font-semibold text-[#151D3B]">
+                        {log.product.name}
+                      </td>
+                      <td className="py-3.5 px-4">{typeBadge(log.type)}</td>
+                      <td className="py-3.5 px-4 text-sm font-bold text-[#151D3B] text-right tabular-nums">
+                        {log.quantity} {log.product.unit}
+                      </td>
+                      <td className="py-3.5 px-4 text-xs text-slate-500">{log.note || "—"}</td>
+                      <td className="py-3.5 px-6 text-xs text-slate-400 text-right tabular-nums">
+                        {formatDateTime(log.createdAt)}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

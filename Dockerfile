@@ -36,11 +36,12 @@ RUN adduser --system --uid 1001 nextjs
 # Install prisma CLI globally and symlink into /app/node_modules
 # so that prisma.config.ts can resolve 'prisma/config' via local module resolution
 RUN npm install -g prisma@7.8.0 && \
-    mkdir -p /app/node_modules && \
-    ln -s /usr/local/lib/node_modules/prisma /app/node_modules/prisma
+    mkdir -p /app/node_modules /app/public/uploads && \
+    ln -s /usr/local/lib/node_modules/prisma /app/node_modules/prisma && \
+    chown -R nextjs:nodejs /app/public
 
 # Copy Next.js standalone build and static assets
-COPY --from=builder /app/public ./public
+COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 

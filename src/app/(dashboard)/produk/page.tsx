@@ -1,30 +1,52 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { Plus, Search, Edit, Trash2, AlertTriangle, Package, Tags, FileDown, FileUp, X, Image, Upload, Loader2, Trash, X as XIcon, ChevronDown, Check } from "lucide-react";
+import {
+  Plus,
+  Search,
+  Edit,
+  Trash2,
+  AlertTriangle,
+  Package,
+  Tags,
+  FileDown,
+  FileUp,
+  Upload,
+  Loader2,
+  Trash,
+} from "lucide-react";
 import { formatRupiah, cn } from "@/lib/utils";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { useForm } from "react-hook-form";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
-import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
-import { Controller } from "react-hook-form";
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from "@/components/ui/select";
 
 const UNITS = ["pcs", "kg", "liter", "dus", "pack", "botol", "kaleng", "meter", "rim"] as const;
-
-const UNIT_STEP: Record<string, number> = {
-  kg: 0.5,
-  liter: 0.5,
-  meter: 0.1,
-  pcs: 1,
-  dus: 1,
-  pack: 1,
-  botol: 1,
-  kaleng: 1,
-  rim: 1,
-};
 
 const productSchema = z.object({
   name: z.string().min(1, "Nama produk wajib diisi"),
@@ -56,25 +78,6 @@ interface Category {
   name: string;
 }
 
-const getPastelColor = (categoryName: string) => {
-  const name = categoryName.toLowerCase();
-  if (name.includes("makan")) return "bg-orange-100";
-  if (name.includes("minum")) return "bg-blue-100";
-  if (name.includes("snack") || name.includes("cemil")) return "bg-yellow-100";
-  if (name.includes("kebutuhan") || name.includes("sembako")) return "bg-green-100";
-  if (name.includes("obat") || name.includes("sehat")) return "bg-purple-100";
-  const hash = categoryName.split("").reduce((acc, char) => acc + char.charCodeAt(0), 0);
-  const colors = [
-    "bg-blue-100",
-    "bg-orange-100",
-    "bg-yellow-100",
-    "bg-green-100",
-    "bg-purple-100",
-    "bg-pink-100",
-  ];
-  return colors[hash % colors.length];
-};
-
 export default function ProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -90,7 +93,6 @@ export default function ProductsPage() {
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [deleteCategoryId, setDeleteCategoryId] = useState<string | null>(null);
 
-  // CSV Import state
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
   const [csvFile, setCsvFile] = useState<File | null>(null);
   const [isImporting, setIsImporting] = useState(false);
@@ -117,9 +119,7 @@ export default function ProductsPage() {
       });
 
       const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Gagal mengimpor produk");
-      }
+      if (!res.ok) throw new Error(data.error || "Gagal mengimpor produk");
 
       toast.success(`Berhasil mengimpor ${data.importedCount} produk`);
       if (data.failedCount > 0) {
@@ -149,12 +149,11 @@ export default function ProductsPage() {
       minStock: 5,
       imageUrl: "",
     },
-});
-  // Watch current unit for dynamic step
+  });
+
   const watchedUnit = form.watch("unit");
   const step = useMemo(() => (watchedUnit === "kg" ? 0.5 : 1), [watchedUnit]);
 
-  // Image upload state
   const [uploadingImage, setUploadingImage] = useState(false);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -211,7 +210,7 @@ export default function ProductsPage() {
       const res = await fetch(`/api/products?${params.toString()}`);
       const data = await res.json();
       setProducts(data.products || []);
-    } catch (error) {
+    } catch {
       toast.error("Gagal memuat produk");
     } finally {
       setLoading(false);
@@ -223,7 +222,7 @@ export default function ProductsPage() {
       const res = await fetch("/api/categories");
       const data = await res.json();
       setCategories(data || []);
-    } catch (error) {
+    } catch {
       toast.error("Gagal memuat kategori");
     }
   };
@@ -248,9 +247,18 @@ export default function ProductsPage() {
       setIsDialogOpen(false);
       setEditingProduct(null);
       setImagePreview(null);
-      form.reset({ name: "", categoryId: "", unit: "pcs", buyPrice: 0, sellPrice: 0, stock: 0, minStock: 5, imageUrl: "" });
+      form.reset({
+        name: "",
+        categoryId: "",
+        unit: "pcs",
+        buyPrice: 0,
+        sellPrice: 0,
+        stock: 0,
+        minStock: 5,
+        imageUrl: "",
+      });
       fetchProducts();
-    } catch (error) {
+    } catch {
       toast.error(editingProduct ? "Gagal memperbarui produk" : "Gagal menambah produk");
     } finally {
       setIsSubmitting(false);
@@ -279,12 +287,10 @@ export default function ProductsPage() {
       toast.success("Produk dihapus");
       setDeleteId(null);
       fetchProducts();
-    } catch (error) {
+    } catch {
       toast.error("Gagal menghapus produk");
     }
   };
-
-  const openDeleteDialog = (id: string) => setDeleteId(id);
 
   const handleAddCategory = async () => {
     if (!newCategoryName.trim()) return;
@@ -338,58 +344,65 @@ export default function ProductsPage() {
   };
 
   return (
-    <div className="space-y-6 text-black font-sans">
-      
-      {/* Header & Main Actions */}
+    <div className="space-y-6">
+      {/* Header & Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black uppercase tracking-widest">Produk</h1>
-          <p className="text-xs font-bold text-zinc-500 uppercase tracking-wide mt-1">Kelola stok, harga, dan kategori</p>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#151D3B]">
+            Produk
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Kelola katalog barang, harga jual, dan kategori toko
+          </p>
         </div>
-        <div className="flex flex-wrap gap-3">
-          <button 
+
+        <div className="flex flex-wrap gap-2.5">
+          <button
             onClick={() => window.open("/api/reports/export?type=products", "_blank")}
-            className="flex items-center gap-2 px-4 py-2.5 border-2 border-black bg-white text-black font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-zinc-100 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-white border border-slate-200/80 text-xs font-semibold text-[#151D3B] hover:bg-[#F5F7FF] shadow-2xs transition-colors cursor-pointer"
           >
-            <FileDown className="h-4.5 w-4.5 stroke-[2.5px]" />
-            Export Excel
+            <FileDown className="h-4 w-4 text-slate-500" />
+            Export
           </button>
 
-          {/* Import CSV Dialog */}
-          <Dialog open={isImportDialogOpen} onOpenChange={(open) => {
-            setIsImportDialogOpen(open);
-            if (!open) setCsvFile(null);
-          }}>
+          {/* Import CSV */}
+          <Dialog
+            open={isImportDialogOpen}
+            onOpenChange={(open) => {
+              setIsImportDialogOpen(open);
+              if (!open) setCsvFile(null);
+            }}
+          >
             <DialogTrigger asChild>
-              <button className="flex items-center gap-2 px-4 py-2.5 border-2 border-black bg-white text-black font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-zinc-100 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer">
-                <FileUp className="h-4.5 w-4.5 stroke-[2.5px]" />
+              <button className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-white border border-slate-200/80 text-xs font-semibold text-[#151D3B] hover:bg-[#F5F7FF] shadow-2xs transition-colors cursor-pointer">
+                <FileUp className="h-4 w-4 text-slate-500" />
                 Import CSV
               </button>
             </DialogTrigger>
-            <DialogContent className="border-[3px] border-black bg-white shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] rounded-none text-black max-w-md">
+            <DialogContent className="rounded-3xl border border-slate-200/80 bg-white shadow-2xl text-[#151D3B] max-w-md">
               <DialogHeader>
-                <DialogTitle className="font-black text-base uppercase tracking-wider text-black">
-                  IMPORT PRODUK DARI CSV
+                <DialogTitle className="text-lg font-bold text-[#151D3B]">
+                  Import Produk dari CSV
                 </DialogTitle>
               </DialogHeader>
-              <div className="space-y-4 pt-2">
-                <div className="p-3 border-2 border-dashed border-black bg-zinc-50 flex items-center justify-between gap-3">
+              <div className="space-y-4 pt-1">
+                <div className="p-4 rounded-2xl bg-[#F5F7FF] border border-[#5B5CE6]/15 flex items-center justify-between gap-3">
                   <div className="text-xs">
-                    <p className="font-black uppercase text-black">Belum punya format?</p>
-                    <p className="text-zinc-500 font-bold text-[11px] mt-0.5">Download template CSV standar toko.</p>
+                    <p className="font-bold text-[#151D3B]">Belum punya format?</p>
+                    <p className="text-slate-500 mt-0.5">Unduh template CSV standar.</p>
                   </div>
                   <button
                     type="button"
                     onClick={handleDownloadTemplate}
-                    className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 border-2 border-black bg-[#FFD400] text-black font-black uppercase text-[10px] rounded-none shadow-[1.5px_1.5px_0px_0px_rgba(0,0,0,1)] hover:bg-[#ffe140] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+                    className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#5B5CE6] text-white font-semibold text-xs hover:bg-[#4C4DD4] transition-colors cursor-pointer"
                   >
-                    <FileDown className="h-3.5 w-3.5 stroke-[2.5px]" />
-                    Format Template
+                    <FileDown className="h-3.5 w-3.5" />
+                    Template
                   </button>
                 </div>
 
-                <div className="space-y-2">
-                  <label className="text-xs font-black uppercase text-black block">Pilih File CSV</label>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-600 block">Pilih File CSV</label>
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -398,19 +411,20 @@ export default function ProductsPage() {
                       const file = e.target.files?.[0];
                       if (file) setCsvFile(file);
                     }}
-                    className="w-full text-xs font-bold file:mr-3 file:py-2 file:px-3 file:border-2 file:border-black file:bg-[#1E3FCF] file:text-white file:font-black file:uppercase file:text-xs file:rounded-none file:shadow-[1.5px_1.5px_0px_0px_rgba(0,0,0,1)] file:cursor-pointer cursor-pointer border-2 border-black p-2 bg-white"
+                    className="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-full file:border-0 file:bg-[#EEF0FF] file:text-[#5B5CE6] file:font-semibold file:text-xs file:cursor-pointer cursor-pointer rounded-2xl border border-slate-200 p-2 bg-[#F8F9FE]"
                   />
                   {csvFile && (
-                    <p className="text-[11px] font-mono font-bold text-zinc-600 mt-1">
-                      File terpilih: <span className="text-black">{csvFile.name}</span> ({(csvFile.size / 1024).toFixed(1)} KB)
+                    <p className="text-xs text-slate-500">
+                      Terpilih: <span className="font-semibold text-[#151D3B]">{csvFile.name}</span> (
+                      {(csvFile.size / 1024).toFixed(1)} KB)
                     </p>
                   )}
                 </div>
 
-                <div className="p-2.5 bg-blue-50 border border-blue-200 text-[11px] font-bold text-blue-900 space-y-1">
-                  <p className="font-black uppercase">Petunjuk Kolom:</p>
+                <div className="p-3.5 rounded-2xl bg-[#F8F9FE] border border-slate-200/70 text-xs text-slate-600 space-y-1">
+                  <p className="font-semibold text-[#151D3B]">Petunjuk Kolom:</p>
                   <p>• Header: nama, kategori, satuan, harga_beli, harga_jual, stok, min_stok</p>
-                  <p>• Kategori baru yang belum terdaftar otomatis dibuatkan</p>
+                  <p>• Kategori baru otomatis dibuatkan</p>
                 </div>
               </div>
               <DialogFooter className="gap-2 pt-2">
@@ -418,7 +432,7 @@ export default function ProductsPage() {
                   type="button"
                   onClick={() => setIsImportDialogOpen(false)}
                   disabled={isImporting}
-                  className="flex-1 py-2 border-2 border-black bg-white text-black font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-zinc-100 active:translate-y-[1px] active:shadow-none transition-all cursor-pointer disabled:opacity-50"
+                  className="flex-1 py-2.5 rounded-2xl border border-slate-200 bg-white text-slate-600 font-semibold text-xs hover:bg-slate-50 cursor-pointer"
                 >
                   Batal
                 </button>
@@ -426,7 +440,7 @@ export default function ProductsPage() {
                   type="button"
                   onClick={handleImportCsv}
                   disabled={!csvFile || isImporting}
-                  className="flex-1 flex items-center justify-center gap-2 py-2 border-2 border-black bg-[#22C55E] text-white font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-green-600 active:translate-y-[1px] active:shadow-none transition-all cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+                  className="flex-1 inline-flex items-center justify-center gap-2 py-2.5 rounded-2xl bg-[#5B5CE6] hover:bg-[#4C4DD4] text-white font-semibold text-xs disabled:opacity-50 cursor-pointer"
                 >
                   {isImporting ? (
                     <>
@@ -435,7 +449,7 @@ export default function ProductsPage() {
                     </>
                   ) : (
                     <>
-                      <Upload className="h-4 w-4 stroke-[2.5px]" />
+                      <Upload className="h-4 w-4" />
                       Mulai Import
                     </>
                   )}
@@ -443,21 +457,22 @@ export default function ProductsPage() {
               </DialogFooter>
             </DialogContent>
           </Dialog>
-          
+
+          {/* Categories Dialog */}
           <Dialog open={isCategoryDialogOpen} onOpenChange={setIsCategoryDialogOpen}>
             <DialogTrigger asChild>
-              <button className="flex items-center gap-2 px-4 py-2.5 border-2 border-black bg-[#FFD400] text-black font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-[#ffe140] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer">
-                <Tags className="h-4.5 w-4.5 stroke-[2.5px]" />
-                Kelola Kategori
+              <button className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#EEF0FF] text-[#5B5CE6] font-semibold text-xs hover:bg-[#E0E3FF] transition-colors cursor-pointer">
+                <Tags className="h-4 w-4" />
+                Kategori
               </button>
             </DialogTrigger>
-            <DialogContent className="border-[3px] border-black bg-white shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] rounded-none text-black max-w-md">
+            <DialogContent className="rounded-3xl border border-slate-200/80 bg-white shadow-2xl text-[#151D3B] max-w-md">
               <DialogHeader>
-                <DialogTitle className="font-black text-base uppercase tracking-wider text-black">
-                  {editingCategory ? "EDIT KATEGORI" : "KELOLA KATEGORI"}
+                <DialogTitle className="text-lg font-bold text-[#151D3B]">
+                  {editingCategory ? "Edit Kategori" : "Kelola Kategori"}
                 </DialogTitle>
               </DialogHeader>
-              <div className="space-y-4 pt-2">
+              <div className="space-y-4 pt-1">
                 <div className="flex gap-2">
                   <input
                     placeholder={editingCategory ? "Nama kategori baru..." : "Nama kategori..."}
@@ -468,40 +483,49 @@ export default function ProductsPage() {
                         editingCategory ? handleUpdateCategory() : handleAddCategory();
                       }
                     }}
-                    className="flex-1 p-2 border-2 border-black bg-white text-black font-bold focus:outline-none focus:bg-zinc-50 rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-xs"
+                    className="flex-1 px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-[#F8F9FE] text-xs font-medium text-[#151D3B] focus:border-[#5B5CE6] focus:bg-white focus:outline-none"
                   />
-                  <button 
+                  <button
                     onClick={editingCategory ? handleUpdateCategory : handleAddCategory}
-                    className="px-4 py-2 border-2 border-black bg-[#1E3FCF] text-white font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-blue-700 active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+                    className="px-4 py-2.5 rounded-2xl bg-[#5B5CE6] hover:bg-[#4C4DD4] text-white font-semibold text-xs transition-colors cursor-pointer"
                   >
                     {editingCategory ? "Simpan" : "Tambah"}
                   </button>
                   {editingCategory && (
-                    <button 
-                      onClick={() => { setEditingCategory(null); setNewCategoryName(""); }}
-                      className="px-3 py-2 border-2 border-black bg-white text-black font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-zinc-100 active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+                    <button
+                      onClick={() => {
+                        setEditingCategory(null);
+                        setNewCategoryName("");
+                      }}
+                      className="px-3 py-2.5 rounded-2xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
                     >
                       Batal
                     </button>
                   )}
                 </div>
-                
-                <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1">
+
+                <div className="space-y-2 max-h-[240px] overflow-y-auto pr-1">
                   {categories.map((cat) => (
-                    <div key={cat.id} className="flex items-center justify-between p-2.5 border-2 border-black bg-zinc-50 rounded-none shadow-[1px_1px_0px_0px_rgba(0,0,0,1)]">
-                      <span className="font-bold text-xs uppercase text-black">{cat.name}</span>
+                    <div
+                      key={cat.id}
+                      className="flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-[#F8F9FE]"
+                    >
+                      <span className="font-semibold text-xs text-[#151D3B]">{cat.name}</span>
                       <div className="flex gap-1.5">
-                        <button 
-                          onClick={() => { setEditingCategory(cat); setNewCategoryName(cat.name); }}
-                          className="p-1 border border-black bg-[#FFD400] text-black hover:bg-yellow-400 rounded-none cursor-pointer"
+                        <button
+                          onClick={() => {
+                            setEditingCategory(cat);
+                            setNewCategoryName(cat.name);
+                          }}
+                          className="p-1.5 rounded-xl bg-white text-slate-600 hover:text-[#5B5CE6] shadow-2xs cursor-pointer"
                           aria-label="Edit"
                         >
                           <Edit className="h-3.5 w-3.5" />
                         </button>
-                        <button 
+                        <button
                           onClick={() => setDeleteCategoryId(cat.id)}
-                          className="p-1 border border-black bg-[#EF4444] text-white hover:bg-red-600 rounded-none cursor-pointer"
-                          aria-label="Delete"
+                          className="p-1.5 rounded-xl bg-[#FDE8E8] text-[#EF4444] hover:bg-red-100 cursor-pointer"
+                          aria-label="Hapus"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -511,9 +535,9 @@ export default function ProductsPage() {
                 </div>
               </div>
               <DialogFooter className="pt-2">
-                <button 
+                <button
                   onClick={() => setIsCategoryDialogOpen(false)}
-                  className="w-full py-2 border-2 border-black bg-white text-black font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-zinc-100 active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+                  className="w-full py-2.5 rounded-2xl border border-slate-200 bg-white text-slate-600 font-semibold text-xs hover:bg-slate-50 cursor-pointer"
                 >
                   Tutup
                 </button>
@@ -521,55 +545,66 @@ export default function ProductsPage() {
             </DialogContent>
           </Dialog>
 
-          <Dialog open={isDialogOpen} onOpenChange={(open) => {
-            setIsDialogOpen(open);
-            if (!open) {
-              setEditingProduct(null);
-              setImagePreview(null);
-              setUploadError(null);
-              form.reset({ name: "", categoryId: "", unit: "pcs", buyPrice: 0, sellPrice: 0, stock: 0, minStock: 5, imageUrl: "" });
-            }
-          }}>
+          {/* Add Product Dialog */}
+          <Dialog
+            open={isDialogOpen}
+            onOpenChange={(open) => {
+              setIsDialogOpen(open);
+              if (!open) {
+                setEditingProduct(null);
+                setImagePreview(null);
+                setUploadError(null);
+                form.reset({
+                  name: "",
+                  categoryId: "",
+                  unit: "pcs",
+                  buyPrice: 0,
+                  sellPrice: 0,
+                  stock: 0,
+                  minStock: 5,
+                  imageUrl: "",
+                });
+              }
+            }}
+          >
             <DialogTrigger asChild>
-              <button className="flex items-center gap-2 px-4 py-2.5 border-2 border-black bg-[#1E3FCF] text-white font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-blue-700 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer">
-                <Plus className="h-4.5 w-4.5 stroke-[2.5px]" />
+              <button className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#151D3B] hover:bg-[#1E293B] text-white font-semibold text-xs shadow-md transition-all cursor-pointer">
+                <Plus className="h-4 w-4" />
                 Tambah Produk
               </button>
             </DialogTrigger>
-            <DialogContent className="border-[3px] border-black bg-white shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] rounded-none text-black max-w-lg">
+            <DialogContent className="rounded-3xl border border-slate-200/80 bg-white shadow-2xl text-[#151D3B] max-w-lg max-h-[90vh] overflow-y-auto">
               <DialogHeader>
-                <DialogTitle className="font-black text-lg uppercase tracking-wider text-black">
-                  {editingProduct ? "EDIT PRODUK" : "TAMBAH PRODUK"}
+                <DialogTitle className="text-lg font-bold text-[#151D3B]">
+                  {editingProduct ? "Edit Produk" : "Tambah Produk Baru"}
                 </DialogTitle>
               </DialogHeader>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-2">
-                {/* Product Name */}
-                <div className="space-y-1">
-                  <label className="text-xs font-black uppercase text-black block">Nama Produk</label>
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-1">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-600 block">Nama Produk</label>
                   <input
                     {...form.register("name")}
-                    placeholder="Nama produk..."
-                    className="w-full p-2.5 border-2 border-black bg-white text-black font-bold focus:outline-none focus:bg-zinc-50 rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-xs"
+                    placeholder="Contoh: Beras Ramos 5kg"
+                    className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-[#F8F9FE] text-xs font-medium text-[#151D3B] focus:border-[#5B5CE6] focus:bg-white focus:outline-none"
                   />
                   {form.formState.errors.name && (
-                    <p className="text-[10px] font-black uppercase text-red-600 mt-1">{form.formState.errors.name.message as string}</p>
+                    <p className="text-xs text-red-500">{form.formState.errors.name.message as string}</p>
                   )}
                 </div>
 
-                {/* Category Selection */}
-                <div className="space-y-1">
-                  <label className="text-xs font-black uppercase text-black block">Kategori</label>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-600 block">Kategori</label>
                   <Controller
                     name="categoryId"
                     control={form.control}
                     render={({ field }) => (
                       <Select value={field.value || ""} onValueChange={field.onChange}>
-                        <SelectTrigger className="w-full h-auto p-2.5 border-2 border-black bg-white text-black font-bold focus:outline-none focus:ring-0 focus:bg-zinc-50 rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-xs">
+                        <SelectTrigger className="w-full h-10 rounded-2xl border border-slate-200 bg-[#F8F9FE] text-xs font-medium text-[#151D3B]">
                           <SelectValue placeholder="Pilih kategori..." />
                         </SelectTrigger>
-                        <SelectContent className="border-2 border-black bg-white text-black font-bold rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
+                        <SelectContent className="rounded-2xl border border-slate-200 bg-white shadow-lg">
                           {categories.map((cat) => (
-                            <SelectItem key={cat.id} value={cat.id} className="text-xs font-bold rounded-none">
+                            <SelectItem key={cat.id} value={cat.id} className="text-xs rounded-xl">
                               {cat.name}
                             </SelectItem>
                           ))}
@@ -578,25 +613,26 @@ export default function ProductsPage() {
                     )}
                   />
                   {form.formState.errors.categoryId && (
-                    <p className="text-[10px] font-black uppercase text-red-600 mt-1">{form.formState.errors.categoryId.message as string}</p>
+                    <p className="text-xs text-red-500">
+                      {form.formState.errors.categoryId.message as string}
+                    </p>
                   )}
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  {/* Unit */}
-                  <div className="space-y-1">
-                    <label className="text-xs font-black uppercase text-black block">Satuan</label>
+                <div className="grid grid-cols-2 gap-3.5">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-slate-600 block">Satuan</label>
                     <Controller
                       name="unit"
                       control={form.control}
                       render={({ field }) => (
                         <Select value={field.value} onValueChange={field.onChange}>
-                          <SelectTrigger className="w-full h-auto p-2.5 border-2 border-black bg-white text-black font-bold focus:outline-none focus:ring-0 focus:bg-zinc-50 rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-xs">
-                            <SelectValue placeholder="Pilih satuan..." />
+                          <SelectTrigger className="w-full h-10 rounded-2xl border border-slate-200 bg-[#F8F9FE] text-xs font-medium text-[#151D3B]">
+                            <SelectValue placeholder="Satuan" />
                           </SelectTrigger>
-                          <SelectContent className="border-2 border-black bg-white text-black font-bold rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
+                          <SelectContent className="rounded-2xl border border-slate-200 bg-white shadow-lg">
                             {UNITS.map((u) => (
-                              <SelectItem key={u} value={u} className="text-xs font-bold rounded-none">
+                              <SelectItem key={u} value={u} className="text-xs rounded-xl">
                                 {u}
                               </SelectItem>
                             ))}
@@ -604,86 +640,63 @@ export default function ProductsPage() {
                         </Select>
                       )}
                     />
-                    {form.formState.errors.unit && (
-                      <p className="text-[10px] font-black uppercase text-red-600 mt-1">{form.formState.errors.unit.message as string}</p>
-                    )}
                   </div>
-
-                  {/* Min Stock */}
-                  <div className="space-y-1">
-                    <label className="text-xs font-black uppercase text-black block">Min. Batas Stok</label>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-slate-600 block">Min. Stok</label>
                     <input
                       type="number"
                       min="0"
                       step={step}
                       {...form.register("minStock")}
-                      className="w-full p-2.5 border-2 border-black bg-white text-black font-mono font-bold focus:outline-none focus:bg-zinc-50 rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-xs"
+                      className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-[#F8F9FE] text-xs font-semibold tabular-nums text-[#151D3B] focus:border-[#5B5CE6] focus:bg-white focus:outline-none"
                     />
-                    {form.formState.errors.minStock && (
-                      <p className="text-[10px] font-black uppercase text-red-600 mt-1">{form.formState.errors.minStock.message as string}</p>
-                    )}
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  {/* Buy Price */}
-                  <div className="space-y-1">
-                    <label className="text-xs font-black uppercase text-black block">Harga Beli (Modal)</label>
+                <div className="grid grid-cols-2 gap-3.5">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-slate-600 block">Harga Beli</label>
                     <input
                       type="number"
                       min="0"
                       step="any"
-                      placeholder="0"
                       {...form.register("buyPrice")}
-                      className="w-full p-2.5 border-2 border-black bg-white text-black font-mono font-bold focus:outline-none focus:bg-zinc-50 rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-xs"
+                      className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-[#F8F9FE] text-xs font-semibold tabular-nums text-[#151D3B] focus:border-[#5B5CE6] focus:bg-white focus:outline-none"
                     />
-                    {form.formState.errors.buyPrice && (
-                      <p className="text-[10px] font-black uppercase text-red-600 mt-1">{form.formState.errors.buyPrice.message as string}</p>
-                    )}
                   </div>
-
-                  {/* Sell Price */}
-                  <div className="space-y-1">
-                    <label className="text-xs font-black uppercase text-black block">Harga Jual</label>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-slate-600 block">Harga Jual</label>
                     <input
                       type="number"
                       min="0"
                       step="any"
-                      placeholder="0"
                       {...form.register("sellPrice")}
-                      className="w-full p-2.5 border-2 border-black bg-white text-black font-mono font-bold focus:outline-none focus:bg-zinc-50 rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-xs"
+                      className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-[#F8F9FE] text-xs font-semibold tabular-nums text-[#151D3B] focus:border-[#5B5CE6] focus:bg-white focus:outline-none"
                     />
-                    {form.formState.errors.sellPrice && (
-                      <p className="text-[10px] font-black uppercase text-red-600 mt-1">{form.formState.errors.sellPrice.message as string}</p>
-                    )}
                   </div>
                 </div>
 
-                {/* Stock Initial */}
-                <div className="space-y-1">
-                  <label className="text-xs font-black uppercase text-black block">Stok Awal</label>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-600 block">Stok Awal</label>
                   <input
                     type="number"
                     min="0"
                     step={step}
-                    placeholder="0"
                     {...form.register("stock")}
-                    className="w-full p-2.5 border-2 border-black bg-white text-black font-mono font-bold focus:outline-none focus:bg-zinc-50 rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-xs"
+                    className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-[#F8F9FE] text-xs font-semibold tabular-nums text-[#151D3B] focus:border-[#5B5CE6] focus:bg-white focus:outline-none"
                   />
-                  {form.formState.errors.stock && (
-                    <p className="text-[10px] font-black uppercase text-red-600 mt-1">{form.formState.errors.stock.message as string}</p>
-                  )}
                 </div>
 
-                {/* Image Upload */}
-                <div className="space-y-1">
-                  <label className="text-xs font-black uppercase text-black block">Gambar Produk (Opsional)</label>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-600 block">
+                    Gambar Produk (Opsional)
+                  </label>
                   <div className="relative">
                     <div
                       onDragOver={(e) => e.preventDefault()}
                       onDrop={handleImageDrop}
                       className={cn(
-                        "border-2 border-dashed border-black bg-zinc-50 p-6 text-center cursor-pointer transition-colors rounded-none",
+                        "rounded-2xl border-2 border-dashed border-slate-200 bg-[#F8F9FE] p-5 text-center cursor-pointer transition-colors hover:border-[#5B5CE6]/50",
                         uploadingImage && "opacity-50 pointer-events-none",
                         imagePreview && "border-solid bg-white"
                       )}
@@ -697,77 +710,60 @@ export default function ProductsPage() {
                       />
                       {!imagePreview ? (
                         <>
-                          <Upload className="h-8 w-8 mx-auto text-zinc-400 stroke-[1.5px] mb-2" />
-                          <p className="text-xs font-bold uppercase text-zinc-500 mb-1">
+                          <Upload className="h-7 w-7 mx-auto text-slate-400 mb-2" />
+                          <p className="text-xs font-semibold text-slate-600">
                             Seret gambar ke sini atau klik untuk upload
                           </p>
-                          <p className="text-[10px] text-zinc-400">
-                            Maks 2MB • JPG, PNG, WebP
-                          </p>
+                          <p className="text-[11px] text-slate-400 mt-0.5">Maks 2MB · JPG, PNG, WebP</p>
                         </>
                       ) : (
                         <div className="relative">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={imagePreview}
                             alt="Preview"
-                            className="max-h-32 mx-auto rounded-none mx-auto object-contain border border-black/10"
+                            className="max-h-32 mx-auto rounded-xl object-contain"
                           />
-                          <div className="flex justify-center gap-2 mt-2">
+                          <div className="flex justify-center gap-2 mt-3 relative z-10">
                             <button
                               type="button"
                               onClick={(e) => {
                                 e.preventDefault();
                                 removeImage();
                               }}
-                              className="flex items-center gap-1 px-3 py-1.5 border-2 border-black bg-[#EF4444] text-white font-black uppercase text-[9px] rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-red-600 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#FDE8E8] text-[#EF4444] font-semibold text-xs cursor-pointer"
                             >
-                              <Trash className="h-3 w-3 stroke-[2px]" />
+                              <Trash className="h-3 w-3" />
                               Hapus
-                            </button>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.preventDefault();
-                                (document.querySelector('input[type="file"]') as HTMLInputElement | null)?.click();
-                              }}
-                              className="flex items-center gap-1 px-3 py-1.5 border-2 border-black bg-zinc-200 text-black font-black uppercase text-[9px] rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-zinc-300 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
-                            >
-                              <Upload className="h-3 w-3 stroke-[2px]" />
-                              Ganti
                             </button>
                           </div>
                         </div>
                       )}
                     </div>
                     {uploadingImage && (
-                      <div className="absolute inset-0 bg-black/50 flex items-center justify-center rounded-none z-10">
-                        <div className="flex flex-col items-center gap-2 text-white">
-                          <Loader2 className="h-6 w-6 animate-spin stroke-[2.5px]" />
-                          <span className="text-xs font-bold uppercase">Mengupload...</span>
-                        </div>
+                      <div className="absolute inset-0 bg-white/80 flex items-center justify-center rounded-2xl z-10">
+                        <Loader2 className="h-6 w-6 animate-spin text-[#5B5CE6]" />
                       </div>
                     )}
-                    {uploadError && (
-                      <p className="text-[10px] font-black uppercase text-red-600 mt-1">{uploadError}</p>
-                    )}
+                    {uploadError && <p className="text-xs text-red-500 mt-1">{uploadError}</p>}
                   </div>
                 </div>
 
-                <DialogFooter className="gap-2.5 pt-4">
+                <DialogFooter className="gap-2.5 pt-2">
                   <button
                     type="button"
                     onClick={() => {
                       setIsDialogOpen(false);
                       setImagePreview(null);
                     }}
-                    className="flex-1 py-2.5 border-2 border-black bg-white text-black font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-zinc-100 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+                    className="flex-1 py-2.5 rounded-2xl border border-slate-200 bg-white text-slate-600 font-semibold text-xs hover:bg-slate-50 cursor-pointer"
                   >
                     Batal
                   </button>
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="flex-1 py-2.5 border-2 border-black bg-[#1E3FCF] text-white font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-blue-700 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
+                    className="flex-1 py-2.5 rounded-2xl bg-[#5B5CE6] hover:bg-[#4C4DD4] text-white font-semibold text-xs disabled:opacity-50 cursor-pointer"
                   >
                     {isSubmitting ? "Menyimpan..." : "Simpan Produk"}
                   </button>
@@ -778,133 +774,145 @@ export default function ProductsPage() {
         </div>
       </div>
 
-      {/* Main product card list */}
-      <div className="border-[3px] border-black bg-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] rounded-none">
-        
-        {/* Card Header & Filters */}
-        <div className="p-4 border-b-[3px] border-black flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <h2 className="font-black text-sm uppercase tracking-wider text-black">DAFTAR PRODUK</h2>
-          
-          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-            {/* Search Input */}
-            <div className="relative w-full sm:w-60">
-              <Search className="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-black stroke-[2.5px]" />
+      {/* Main Card */}
+      <div className="rounded-[28px] bg-white border border-slate-200/70 shadow-[0_6px_24px_-6px_rgba(91,92,230,0.08)] overflow-hidden">
+        {/* Search & Pill Category Filter */}
+        <div className="p-5 border-b border-slate-100 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="relative flex-1 max-w-md">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
-                placeholder="Cari produk..."
+                placeholder="Cari nama produk..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="h-10 w-full pl-9 pr-3 border-2 border-black bg-white font-bold text-black focus:outline-none focus:bg-zinc-50 rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-xs"
+                className="h-10 w-full pl-10 pr-4 rounded-2xl bg-[#F8F9FE] border border-slate-200/80 text-xs font-medium text-[#151D3B] placeholder:text-slate-400 focus:border-[#5B5CE6] focus:bg-white focus:outline-none"
               />
             </div>
-            {/* Category Select Filter */}
-            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-              <SelectTrigger className="h-10 w-full sm:w-48 px-3 border-2 border-black bg-white text-black font-bold focus:outline-none focus:ring-0 focus:bg-zinc-50 rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-xs">
-                <SelectValue placeholder="Semua Kategori" />
-              </SelectTrigger>
-              <SelectContent className="border-2 border-black bg-white text-black font-bold rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
-                <SelectItem value="all" className="text-xs font-bold rounded-none">Semua Kategori</SelectItem>
-                {categories.map((cat) => (
-                  <SelectItem key={cat.id} value={cat.id} className="text-xs font-bold rounded-none">
-                    {cat.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+
+            <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+              <button
+                onClick={() => setCategoryFilter("all")}
+                className={cn(
+                  "px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap",
+                  categoryFilter === "all"
+                    ? "bg-[#5B5CE6] text-white shadow-sm"
+                    : "bg-[#F5F7FF] text-slate-600 hover:bg-[#EEF0FF]"
+                )}
+              >
+                Semua
+              </button>
+              {categories.map((cat) => (
+                <button
+                  key={cat.id}
+                  onClick={() => setCategoryFilter(cat.id)}
+                  className={cn(
+                    "px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap",
+                    categoryFilter === cat.id
+                      ? "bg-[#5B5CE6] text-white shadow-sm"
+                      : "bg-[#F5F7FF] text-slate-600 hover:bg-[#EEF0FF]"
+                  )}
+                >
+                  {cat.name}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
-        {/* Card Content (Product Table on Desktop, Card List on Mobile) */}
-        <div className="p-0 overflow-x-auto">
+        {/* List / Table */}
+        <div className="overflow-x-auto">
           {loading ? (
-            <div className="p-6 space-y-4">
+            <div className="p-6 space-y-3">
               {[...Array(5)].map((_, i) => (
-                <div key={i} className="animate-pulse flex items-center space-x-4">
-                  <div className="h-10 w-10 bg-zinc-200 rounded-none border border-black/10" />
-                  <div className="flex-1 space-y-2">
-                    <div className="h-4 bg-zinc-200 rounded w-1/4" />
-                    <div className="h-3 bg-zinc-200 rounded w-1/6" />
-                  </div>
-                </div>
+                <div key={i} className="h-14 rounded-2xl bg-slate-100 animate-pulse" />
               ))}
             </div>
           ) : products.length === 0 ? (
-            <div className="text-center py-16 text-zinc-400 p-6">
-              <Package className="h-12 w-12 mx-auto text-zinc-300 mb-3" />
-              <p className="text-xs font-black uppercase text-zinc-500 tracking-wider">Belum ada produk</p>
-              <p className="text-[10px] text-zinc-400 mt-1">Klik "+ Tambah Produk" untuk mulai menginput</p>
+            <div className="text-center py-16 px-6">
+              <Package className="h-12 w-12 mx-auto text-slate-300 mb-3" />
+              <p className="text-sm font-bold text-slate-500">Belum ada produk</p>
+              <p className="text-xs text-slate-400 mt-1">Klik &ldquo;Tambah Produk&rdquo; untuk mulai menginput</p>
             </div>
           ) : (
             <>
-              {/* Mobile Card View (md:hidden) */}
-              <div className="grid grid-cols-1 gap-3 p-3 md:hidden">
+              {/* Mobile Cards */}
+              <div className="grid grid-cols-1 gap-3 p-4 md:hidden">
                 {products.map((product) => {
                   const isLow = Number(product.stock) < Number(product.minStock);
                   return (
                     <div
                       key={product.id}
-                      className="border-2 border-black bg-white p-3.5 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] flex flex-col justify-between gap-3"
+                      className="rounded-2xl bg-[#F8F9FE] p-4 flex flex-col gap-3"
                     >
                       <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
                           {product.imageUrl ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
                               src={product.imageUrl}
                               alt={product.name}
-                              className="w-12 h-12 object-cover border-2 border-black shrink-0"
+                              className="w-12 h-12 rounded-xl object-cover shrink-0 bg-[#F4EFEA]"
                             />
                           ) : (
-                            <div className="w-12 h-12 border-2 border-black bg-zinc-100 flex items-center justify-center font-black text-xs text-zinc-400 shrink-0">
-                              NO IMG
+                            <div className="w-12 h-12 rounded-xl bg-[#EEF0FF] text-[#5B5CE6] flex items-center justify-center shrink-0">
+                              <Package className="h-5 w-5" />
                             </div>
                           )}
-                          <div>
-                            <p className="font-black text-xs uppercase text-black line-clamp-1">{product.name}</p>
-                            <span className="inline-block mt-0.5 px-2 py-0.5 border border-black bg-zinc-100 text-zinc-700 font-bold text-[9px] uppercase">
+                          <div className="min-w-0">
+                            <p className="font-bold text-sm text-[#151D3B] truncate">
+                              {product.name}
+                            </p>
+                            <span className="inline-block mt-0.5 px-2.5 py-0.5 rounded-full bg-white text-slate-500 font-medium text-[11px]">
                               {product.category.name}
                             </span>
                           </div>
                         </div>
                         {isLow ? (
-                          <span className="inline-flex items-center gap-1 border border-black bg-[#EF4444] text-white px-2 py-0.5 font-black uppercase text-[9px] shrink-0">
-                            <AlertTriangle className="h-3 w-3 stroke-[2.5px]" />
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#FDE8E8] text-[#EF4444] px-2.5 py-1 font-semibold text-[11px] shrink-0">
+                            <AlertTriangle className="h-3 w-3" />
                             Menipis
                           </span>
                         ) : (
-                          <span className="inline-flex items-center border border-black bg-[#22C55E] text-white px-2 py-0.5 font-black uppercase text-[9px] shrink-0">
+                          <span className="rounded-full bg-[#E8F8F0] text-[#16A34A] px-2.5 py-1 font-semibold text-[11px] shrink-0">
                             Aman
                           </span>
                         )}
                       </div>
 
-                      <div className="grid grid-cols-3 gap-2 py-2 border-y border-dashed border-black/20 text-center font-mono">
+                      <div className="grid grid-cols-3 gap-2 py-2.5 px-3 rounded-xl bg-white text-center">
                         <div>
-                          <p className="text-[9px] font-black uppercase text-zinc-500 font-sans">Beli</p>
-                          <p className="text-xs font-bold text-zinc-700">{formatRupiah(product.buyPrice)}</p>
+                          <p className="text-[10px] text-slate-400 font-medium">Beli</p>
+                          <p className="text-xs font-semibold text-slate-600 tabular-nums">
+                            {formatRupiah(product.buyPrice)}
+                          </p>
                         </div>
                         <div>
-                          <p className="text-[9px] font-black uppercase text-zinc-500 font-sans">Jual</p>
-                          <p className="text-xs font-black text-[#1E3FCF]">{formatRupiah(product.sellPrice)}</p>
+                          <p className="text-[10px] text-slate-400 font-medium">Jual</p>
+                          <p className="text-xs font-bold text-[#5B5CE6] tabular-nums">
+                            {formatRupiah(product.sellPrice)}
+                          </p>
                         </div>
                         <div>
-                          <p className="text-[9px] font-black uppercase text-zinc-500 font-sans">Stok</p>
-                          <p className="text-xs font-black text-black">{product.stock} {product.unit}</p>
+                          <p className="text-[10px] text-slate-400 font-medium">Stok</p>
+                          <p className="text-xs font-bold text-[#151D3B] tabular-nums">
+                            {product.stock} {product.unit}
+                          </p>
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-end gap-2">
+                      <div className="flex justify-end gap-2">
                         <button
                           onClick={() => handleEdit(product)}
-                          className="flex items-center gap-1.5 px-3 py-1.5 border border-black bg-[#FFD400] text-black font-black uppercase text-[10px] shadow-[1.5px_1.5px_0px_0px_rgba(0,0,0,1)] active:translate-y-[1px]"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white text-[#151D3B] font-semibold text-xs border border-slate-200 cursor-pointer"
                         >
-                          <Edit className="h-3.5 w-3.5 stroke-[2.5px]" />
+                          <Edit className="h-3.5 w-3.5" />
                           Edit
                         </button>
                         <button
-                          onClick={() => openDeleteDialog(product.id)}
-                          className="flex items-center gap-1.5 px-3 py-1.5 border border-black bg-[#EF4444] text-white font-black uppercase text-[10px] shadow-[1.5px_1.5px_0px_0px_rgba(0,0,0,1)] active:translate-y-[1px]"
+                          onClick={() => setDeleteId(product.id)}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FDE8E8] text-[#EF4444] font-semibold text-xs cursor-pointer"
                         >
-                          <Trash2 className="h-3.5 w-3.5 stroke-[2.5px]" />
+                          <Trash2 className="h-3.5 w-3.5" />
                           Hapus
                         </button>
                       </div>
@@ -913,70 +921,88 @@ export default function ProductsPage() {
                 })}
               </div>
 
-              {/* Desktop Table View (hidden on mobile) */}
+              {/* Desktop Table */}
               <table className="hidden md:table w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b-[3px] border-black bg-zinc-50">
-                    <th className="p-3.5 text-xs font-black uppercase tracking-wider text-black border-r border-black/10">Nama Produk</th>
-                    <th className="p-3.5 text-xs font-black uppercase tracking-wider text-black border-r border-black/10">Kategori</th>
-                    <th className="p-3.5 text-xs font-black uppercase tracking-wider text-black border-r border-black/10 text-right">Harga Beli</th>
-                    <th className="p-3.5 text-xs font-black uppercase tracking-wider text-black border-r border-black/10 text-right">Harga Jual</th>
-                    <th className="p-3.5 text-xs font-black uppercase tracking-wider text-black border-r border-black/10 text-center">Stok</th>
-                    <th className="p-3.5 text-xs font-black uppercase tracking-wider text-black border-r border-black/10 text-center">Min.</th>
-                    <th className="p-3.5 text-xs font-black uppercase tracking-wider text-black border-r border-black/10 text-center">Status</th>
-                    <th className="p-3.5 text-xs font-black uppercase tracking-wider text-black text-right">Aksi</th>
+                  <tr className="border-b border-slate-100 bg-[#F8F9FE]">
+                    <th className="py-3.5 px-5 text-xs font-semibold text-slate-500">Produk</th>
+                    <th className="py-3.5 px-4 text-xs font-semibold text-slate-500">Kategori</th>
+                    <th className="py-3.5 px-4 text-xs font-semibold text-slate-500 text-right">Harga Beli</th>
+                    <th className="py-3.5 px-4 text-xs font-semibold text-slate-500 text-right">Harga Jual</th>
+                    <th className="py-3.5 px-4 text-xs font-semibold text-slate-500 text-center">Stok</th>
+                    <th className="py-3.5 px-4 text-xs font-semibold text-slate-500 text-center">Status</th>
+                    <th className="py-3.5 px-5 text-xs font-semibold text-slate-500 text-right">Aksi</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-slate-100">
                   {products.map((product) => {
                     const isLow = Number(product.stock) < Number(product.minStock);
                     return (
-                      <tr key={product.id} className="border-b-2 border-black/10 hover:bg-zinc-50/50">
-                        <td className="p-3 text-xs font-bold uppercase text-black border-r border-black/10">
-                          <div className="flex items-center gap-2">
-                            {product.imageUrl && (
+                      <tr key={product.id} className="hover:bg-[#F8F9FE]/70 transition-colors">
+                        <td className="py-3.5 px-5">
+                          <div className="flex items-center gap-3">
+                            {product.imageUrl ? (
                               // eslint-disable-next-line @next/next/no-img-element
                               <img
                                 src={product.imageUrl}
                                 alt={product.name}
-                                className="w-8 h-8 object-cover border border-black rounded-none shrink-0"
+                                className="w-10 h-10 rounded-xl object-cover shrink-0 bg-[#F4EFEA]"
                               />
+                            ) : (
+                              <div className="w-10 h-10 rounded-xl bg-[#EEF0FF] text-[#5B5CE6] flex items-center justify-center shrink-0">
+                                <Package className="h-4.5 w-4.5" />
+                              </div>
                             )}
-                            <span className="truncate">{product.name}</span>
+                            <span className="font-semibold text-sm text-[#151D3B]">
+                              {product.name}
+                            </span>
                           </div>
                         </td>
-                        <td className="p-3 text-xs font-bold uppercase text-zinc-600 border-r border-black/10">{product.category.name}</td>
-                        <td className="p-3 text-xs font-mono font-bold text-right text-zinc-700 border-r border-black/10">{formatRupiah(product.buyPrice)}</td>
-                        <td className="p-3 text-xs font-mono font-bold text-right text-[#1E3FCF] border-r border-black/10">{formatRupiah(product.sellPrice)}</td>
-                        <td className="p-3 text-xs font-mono font-black text-center text-black border-r border-black/10">{product.stock} {product.unit}</td>
-                        <td className="p-3 text-xs font-mono font-bold text-center text-zinc-500 border-r border-black/10">{product.minStock}</td>
-                        <td className="p-3 text-center border-r border-black/10">
+                        <td className="py-3.5 px-4">
+                          <span className="inline-block px-2.5 py-1 rounded-full bg-[#F5F7FF] text-slate-600 font-medium text-xs">
+                            {product.category.name}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 text-xs font-medium text-slate-500 text-right tabular-nums">
+                          {formatRupiah(product.buyPrice)}
+                        </td>
+                        <td className="py-3.5 px-4 text-sm font-bold text-[#151D3B] text-right tabular-nums">
+                          {formatRupiah(product.sellPrice)}
+                        </td>
+                        <td className="py-3.5 px-4 text-center">
+                          <span className="text-xs font-bold text-[#151D3B] tabular-nums">
+                            {product.stock} {product.unit}
+                          </span>
+                          <span className="block text-[10px] text-slate-400">
+                            Min {product.minStock}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 text-center">
                           {isLow ? (
-                            <span className="inline-flex items-center gap-1 border border-black bg-[#EF4444] text-white px-2 py-0.5 font-black uppercase text-[9px] rounded-none shadow-[1px_1px_0px_0px_rgba(0,0,0,1)]">
-                              <AlertTriangle className="h-3 w-3 stroke-[2.5px]" />
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#FDE8E8] text-[#EF4444] px-2.5 py-1 font-semibold text-xs">
                               Menipis
                             </span>
                           ) : (
-                            <span className="inline-flex items-center border border-black bg-[#22C55E] text-white px-2 py-0.5 font-black uppercase text-[9px] rounded-none shadow-[1px_1px_0px_0px_rgba(0,0,0,1)]">
+                            <span className="inline-flex items-center rounded-full bg-[#E8F8F0] text-[#16A34A] px-2.5 py-1 font-semibold text-xs">
                               Aman
                             </span>
                           )}
                         </td>
-                        <td className="p-3 text-right">
-                          <div className="flex items-center justify-end gap-2.5">
-                            <button 
+                        <td className="py-3.5 px-5 text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
                               onClick={() => handleEdit(product)}
-                              className="p-1.5 border border-black bg-[#FFD400] text-black hover:bg-yellow-400 rounded-none shadow-[1.5px_1.5px_0px_0px_rgba(0,0,0,1)] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+                              className="p-2 rounded-xl bg-[#F5F7FF] text-slate-600 hover:bg-[#EEF0FF] hover:text-[#5B5CE6] transition-colors cursor-pointer"
                               aria-label="Edit"
                             >
-                              <Edit className="h-3.5 w-3.5 stroke-[2px]" />
+                              <Edit className="h-4 w-4" />
                             </button>
-                            <button 
-                              onClick={() => openDeleteDialog(product.id)}
-                              className="p-1.5 border border-black bg-[#EF4444] text-white hover:bg-red-600 rounded-none shadow-[1.5px_1.5px_0px_0px_rgba(0,0,0,1)] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+                            <button
+                              onClick={() => setDeleteId(product.id)}
+                              className="p-2 rounded-xl bg-[#FDE8E8] text-[#EF4444] hover:bg-red-100 transition-colors cursor-pointer"
                               aria-label="Hapus"
                             >
-                              <Trash2 className="h-3.5 w-3.5 stroke-[2px]" />
+                              <Trash2 className="h-4 w-4" />
                             </button>
                           </div>
                         </td>
@@ -990,22 +1016,24 @@ export default function ProductsPage() {
         </div>
       </div>
 
-      {/* Delete Product Dialog */}
+      {/* Delete Product Confirm */}
       <AlertDialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
-        <AlertDialogContent className="border-[3px] border-black bg-white shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] rounded-none text-black">
+        <AlertDialogContent className="rounded-3xl border border-slate-200/80 bg-white shadow-2xl text-[#151D3B]">
           <AlertDialogHeader>
-            <AlertDialogTitle className="font-black text-base uppercase tracking-wider text-black">HAPUS PRODUK?</AlertDialogTitle>
-            <AlertDialogDescription className="text-xs font-bold text-zinc-500">
-              Tindakan ini tidak bisa dibatalkan. Data produk akan dihapus secara permanen.
+            <AlertDialogTitle className="font-bold text-lg text-[#151D3B]">
+              Hapus Produk?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs text-slate-500">
+              Tindakan ini tidak dapat dibatalkan. Data produk akan dihapus permanen.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter className="gap-2.5">
-            <AlertDialogCancel className="py-2 px-4 border-2 border-black bg-white text-black font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-zinc-100 active:translate-y-[1px] active:shadow-none transition-all cursor-pointer">
+          <AlertDialogFooter className="gap-2">
+            <AlertDialogCancel className="rounded-2xl border border-slate-200 text-xs font-semibold cursor-pointer">
               Batal
             </AlertDialogCancel>
-            <AlertDialogAction 
-              onClick={handleDelete} 
-              className="py-2 px-4 border-2 border-black bg-[#EF4444] text-white font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-red-600 active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+            <AlertDialogAction
+              onClick={handleDelete}
+              className="rounded-2xl bg-[#EF4444] hover:bg-red-600 text-white text-xs font-semibold cursor-pointer"
             >
               Hapus
             </AlertDialogAction>
@@ -1013,22 +1041,27 @@ export default function ProductsPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Delete Category Dialog */}
-      <AlertDialog open={!!deleteCategoryId} onOpenChange={(open) => !open && setDeleteCategoryId(null)}>
-        <AlertDialogContent className="border-[3px] border-black bg-white shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] rounded-none text-black">
+      {/* Delete Category Confirm */}
+      <AlertDialog
+        open={!!deleteCategoryId}
+        onOpenChange={(open) => !open && setDeleteCategoryId(null)}
+      >
+        <AlertDialogContent className="rounded-3xl border border-slate-200/80 bg-white shadow-2xl text-[#151D3B]">
           <AlertDialogHeader>
-            <AlertDialogTitle className="font-black text-base uppercase tracking-wider text-black">HAPUS KATEGORI?</AlertDialogTitle>
-            <AlertDialogDescription className="text-xs font-bold text-zinc-500">
+            <AlertDialogTitle className="font-bold text-lg text-[#151D3B]">
+              Hapus Kategori?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs text-slate-500">
               Kategori yang masih memiliki produk tidak dapat dihapus.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter className="gap-2.5">
-            <AlertDialogCancel className="py-2 px-4 border-2 border-black bg-white text-black font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-zinc-100 active:translate-y-[1px] active:shadow-none transition-all cursor-pointer">
+          <AlertDialogFooter className="gap-2">
+            <AlertDialogCancel className="rounded-2xl border border-slate-200 text-xs font-semibold cursor-pointer">
               Batal
             </AlertDialogCancel>
-            <AlertDialogAction 
-              onClick={handleDeleteCategory} 
-              className="py-2 px-4 border-2 border-black bg-[#EF4444] text-white font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-red-600 active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+            <AlertDialogAction
+              onClick={handleDeleteCategory}
+              className="rounded-2xl bg-[#EF4444] hover:bg-red-600 text-white text-xs font-semibold cursor-pointer"
             >
               Hapus
             </AlertDialogAction>
