@@ -1,7 +1,5 @@
 node_modules
-.next/cache
-.next/dev
-.next/types
+.next
 .git
 backend
 frontend

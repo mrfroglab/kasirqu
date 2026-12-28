@@ -299,7 +299,7 @@ export default function DashboardPage() {
             </Link>
           </div>
           <div className="p-5 flex-1 overflow-y-auto max-h-[340px]">
-            {data?.lowStockProducts.length === 0 ? (
+            {(data?.lowStockProducts ?? []).length === 0 ? (
               <div className="text-center py-12 rounded-2xl bg-[#F8F9FE] border border-dashed border-slate-200">
                 <Package className="h-10 w-10 mx-auto text-slate-300 mb-2" />
                 <p className="text-sm font-semibold text-slate-500">Semua stok aman</p>
@@ -307,7 +307,7 @@ export default function DashboardPage() {
               </div>
             ) : (
               <div className="space-y-3">
-                {data?.lowStockProducts.map((product, i) => (
+                {(data?.lowStockProducts ?? []).map((product, i) => (
                   <div
                     key={i}
                     className="flex items-center justify-between p-3.5 rounded-2xl bg-[#F8F9FE] hover:bg-[#F1F3FD] transition-colors"
@@ -352,7 +352,7 @@ export default function DashboardPage() {
             </Link>
           </div>
           <div className="p-5 flex-1 overflow-y-auto max-h-[340px]">
-            {data?.recentTransactions.length === 0 ? (
+            {(data?.recentTransactions ?? []).length === 0 ? (
               <div className="text-center py-12 rounded-2xl bg-[#F8F9FE] border border-dashed border-slate-200">
                 <Receipt className="h-10 w-10 mx-auto text-slate-300 mb-2" />
                 <p className="text-sm font-semibold text-slate-500">Belum ada transaksi hari ini</p>
@@ -360,7 +360,7 @@ export default function DashboardPage() {
               </div>
             ) : (
               <div className="space-y-3">
-                {data?.recentTransactions.map((tx, i) => (
+                {(data?.recentTransactions ?? []).map((tx, i) => (
                   <div
                     key={i}
                     className="flex items-center justify-between p-3.5 rounded-2xl bg-[#F8F9FE] hover:bg-[#F1F3FD] transition-colors"

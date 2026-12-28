@@ -45,7 +45,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 
-# Copy prisma schema, config, migrations, and runtime seed
+# Copy prisma schema, config, and migrations for runtime migration
 COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
 COPY --from=builder --chown=nextjs:nodejs /app/prisma.config.ts ./prisma.config.ts
 COPY --from=builder --chown=nextjs:nodejs /app/package.json ./package.json
@@ -54,5 +54,5 @@ USER nextjs
 
 EXPOSE 3000
 
-# Run migrations, idempotent seed, then start Next.js
-CMD ["sh", "-c", "prisma migrate deploy && node prisma/seed-runtime.mjs && node server.js"]
+# Run migrations using globally-installed prisma CLI, then start Next.js
+CMD ["sh", "-c", "prisma migrate deploy && node server.js"]
