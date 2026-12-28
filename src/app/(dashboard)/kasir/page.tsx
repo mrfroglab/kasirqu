@@ -7,24 +7,33 @@ import {
   Minus,
   Trash2,
   ShoppingCart,
-  CreditCard,
   Printer,
   X,
-  Ban,
   Coffee,
   Pizza,
   Cookie,
   ShoppingBag,
   Box,
   Activity,
+  MapPin,
+  ChevronRight,
+  ChevronLeft,
+  CreditCard,
+  Tag,
   Camera,
   Smartphone,
   ScanBarcode,
 } from "lucide-react";
-import { formatRupiah } from "@/lib/utils";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { formatRupiah, cn } from "@/lib/utils";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
 import { useHardwareScanner } from "@/hooks/useHardwareScanner";
 import { WebcamScannerModal } from "@/components/scanner/WebcamScannerModal";
 import { MobileScannerModal } from "@/components/scanner/MobileScannerModal";
@@ -42,25 +51,15 @@ interface Product {
   imageUrl?: string | null;
 }
 
-interface StoreSettings {
+interface PrinterSettings {
   storeName: string;
   storeAddress?: string | null;
   storePhone?: string | null;
-  receiptFooter?: string | null;
-  printerMode: string;
+  receiptFooter: string;
+  printerMode: "browser" | "cups" | "network";
   printerPaperWidth: number;
   autoPrintReceipt: boolean;
 }
-
-const DEFAULT_SETTINGS: StoreSettings = {
-  storeName: "KasirQu",
-  storeAddress: null,
-  storePhone: null,
-  receiptFooter: "Terima kasih telah berbelanja",
-  printerMode: "browser",
-  printerPaperWidth: 58,
-  autoPrintReceipt: false,
-};
 
 interface CartItem {
   productId: string;
@@ -70,6 +69,8 @@ interface CartItem {
   quantity: number;
   discount: number;
   subtotal: number;
+  imageUrl?: string | null;
+  categoryName?: string;
 }
 
 interface TransactionResult {
@@ -83,39 +84,42 @@ interface TransactionResult {
   createdAt: string;
 }
 
-const getPastelColor = (categoryName: string) => {
+const getSoftBg = (categoryName: string) => {
   const name = categoryName.toLowerCase();
-  if (name.includes("makan")) return "bg-orange-100";
-  if (name.includes("minum")) return "bg-blue-100";
-  if (name.includes("snack") || name.includes("cemil")) return "bg-yellow-100";
-  if (name.includes("kebutuhan") || name.includes("sembako")) return "bg-green-100";
-  if (name.includes("obat") || name.includes("sehat")) return "bg-purple-100";
-  // fallback based on name hash
-  const hash = categoryName.split("").reduce((acc, char) => acc + char.charCodeAt(0), 0);
-  const colors = [
-    "bg-blue-100",
-    "bg-orange-100",
-    "bg-yellow-100",
-    "bg-green-100",
-    "bg-purple-100",
-    "bg-pink-100",
-  ];
-  return colors[hash % colors.length];
+  if (name.includes("makan")) return "bg-[#FDF3E7]";
+  if (name.includes("minum")) return "bg-[#EEF4FF]";
+  if (name.includes("snack") || name.includes("cemil")) return "bg-[#FEF7E0]";
+  if (name.includes("kebutuhan") || name.includes("sembako")) return "bg-[#ECF8F2]";
+  if (name.includes("obat") || name.includes("sehat")) return "bg-[#F3EEFF]";
+  return "bg-[#F4EFEA]";
 };
 
-const getProductIcon = (categoryName: string) => {
+const getProductIcon = (categoryName: string, sizeClass = "h-7 w-7") => {
   const name = categoryName.toLowerCase();
-  if (name.includes("minum")) return <Coffee className="h-8 w-8 text-blue-600 stroke-[2.5px]" />;
-  if (name.includes("makan")) return <Pizza className="h-8 w-8 text-orange-600 stroke-[2.5px]" />;
-  if (name.includes("snack") || name.includes("cemil")) return <Cookie className="h-8 w-8 text-yellow-600 stroke-[2.5px]" />;
-  if (name.includes("kebutuhan") || name.includes("sembako")) return <ShoppingBag className="h-8 w-8 text-green-600 stroke-[2.5px]" />;
-  if (name.includes("obat") || name.includes("sehat")) return <Activity className="h-8 w-8 text-purple-600 stroke-[2.5px]" />;
-  return <Box className="h-8 w-8 text-zinc-600 stroke-[2.5px]" />;
+  if (name.includes("minum")) return <Coffee className={cn(sizeClass, "text-[#5B5CE6]")} />;
+  if (name.includes("makan")) return <Pizza className={cn(sizeClass, "text-amber-600")} />;
+  if (name.includes("snack") || name.includes("cemil"))
+    return <Cookie className={cn(sizeClass, "text-amber-500")} />;
+  if (name.includes("kebutuhan") || name.includes("sembako"))
+    return <ShoppingBag className={cn(sizeClass, "text-emerald-600")} />;
+  if (name.includes("obat") || name.includes("sehat"))
+    return <Activity className={cn(sizeClass, "text-purple-600")} />;
+  return <Box className={cn(sizeClass, "text-slate-500")} />;
 };
 
 export default function KasirPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
+  const [storeName, setStoreName] = useState("KasirQu Store");
+  const [printerSettings, setPrinterSettings] = useState<PrinterSettings>({
+    storeName: "KasirQu Store",
+    storeAddress: "",
+    storePhone: "",
+    receiptFooter: "Terima kasih telah berbelanja",
+    printerMode: "browser",
+    printerPaperWidth: 58,
+    autoPrintReceipt: false,
+  });
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -130,18 +134,13 @@ export default function KasirPage() {
   const [createDebt, setCreateDebt] = useState(false);
   const [loading, setLoading] = useState(true);
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
-  const [settings, setSettings] = useState<StoreSettings>(DEFAULT_SETTINGS);
   const [isWebcamOpen, setIsWebcamOpen] = useState(false);
-  const [isMobileModalOpen, setIsMobileModalOpen] = useState(false);
+  const [isMobileScannerOpen, setIsMobileScannerOpen] = useState(false);
   const [scannerSessionId, setScannerSessionId] = useState<string | null>(null);
-  const [mobileConnected, setMobileConnected] = useState(false);
   const [lastScannedLabel, setLastScannedLabel] = useState<string | null>(null);
-  const [isPrinting, setIsPrinting] = useState(false);
+  const [mobileConnected, setMobileConnected] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
-  const productsRef = useRef<Product[]>([]);
-  productsRef.current = products;
 
-  // Pagination states
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 12;
 
@@ -149,118 +148,26 @@ export default function KasirPage() {
     Promise.all([
       fetch("/api/products?limit=500").then((r) => r.json()),
       fetch("/api/categories").then((r) => r.json()),
-      fetch("/api/settings")
-        .then((r) => (r.ok ? r.json() : null))
-        .catch(() => null),
+      fetch("/api/settings").then((r) => r.json()).catch(() => null),
     ])
       .then(([productsData, categoriesData, settingsData]) => {
         setProducts(productsData.products || []);
         setCategories(categoriesData.categories || categoriesData || []);
-        if (settingsData && typeof settingsData === "object") {
-          setSettings({
-            storeName: settingsData.storeName || DEFAULT_SETTINGS.storeName,
-            storeAddress: settingsData.storeAddress ?? null,
-            storePhone: settingsData.storePhone ?? null,
-            receiptFooter: settingsData.receiptFooter || DEFAULT_SETTINGS.receiptFooter,
+        if (settingsData?.storeName) {
+          setStoreName(settingsData.storeName);
+          setPrinterSettings({
+            storeName: settingsData.storeName || "KasirQu Store",
+            storeAddress: settingsData.storeAddress || "",
+            storePhone: settingsData.storePhone || "",
+            receiptFooter: settingsData.receiptFooter || "Terima kasih telah berbelanja",
             printerMode: settingsData.printerMode || "browser",
-            printerPaperWidth: Number(settingsData.printerPaperWidth) === 80 ? 80 : 58,
+            printerPaperWidth: Number(settingsData.printerPaperWidth || 58),
             autoPrintReceipt: Boolean(settingsData.autoPrintReceipt),
           });
         }
       })
       .finally(() => setLoading(false));
   }, []);
-
-  const syncScannerSession = useCallback(async () => {
-    try {
-      const res = await fetch("/api/scanner/session", { cache: "no-store" });
-      if (!res.ok) return;
-      const data = await res.json();
-      if (data?.sessionId) {
-        setScannerSessionId((prev) => (prev === data.sessionId ? prev : data.sessionId));
-      }
-      if (data?.status && typeof data.status.mobileConnected === "boolean") {
-        setMobileConnected(data.status.mobileConnected);
-      }
-    } catch {
-      // Ignore transient network errors
-    }
-  }, []);
-
-  useEffect(() => {
-    void syncScannerSession();
-    const interval = setInterval(() => {
-      void syncScannerSession();
-    }, 10000);
-    return () => clearInterval(interval);
-  }, [syncScannerSession]);
-
-  useEffect(() => {
-    if (!isMobileModalOpen) {
-      void syncScannerSession();
-    }
-  }, [isMobileModalOpen, syncScannerSession]);
-
-  const handlePrint = useCallback(
-    async (tx?: TransactionResult, items?: CartItem[]) => {
-      const targetTx = tx ?? transaction;
-      const targetItems = items ?? (receiptItems.length > 0 ? receiptItems : cart);
-
-      if (settings.printerMode === "cups" || settings.printerMode === "network") {
-        if (!targetTx) {
-          toast.error("Belum ada transaksi selesai untuk dicetak");
-          return;
-        }
-        setIsPrinting(true);
-        try {
-          const res = await fetch("/api/printer/print", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              transactionId: targetTx.id,
-              receipt: {
-                invoiceNumber: targetTx.invoiceNumber,
-                createdAt: targetTx.createdAt,
-                items: targetItems.map((item) => ({
-                  name: item.name,
-                  quantity: item.quantity,
-                  priceAtSale: item.sellPrice,
-                  discount: item.discount,
-                  subtotal: item.subtotal,
-                  unit: item.unit,
-                })),
-                subtotal: targetTx.subtotal,
-                discount: targetTx.discount,
-                total: targetTx.total,
-                paidAmount: targetTx.paidAmount,
-                changeAmount: targetTx.changeAmount,
-              },
-            }),
-          });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) {
-            throw new Error(data.error || "Gagal mencetak ke printer thermal");
-          }
-          if (data.useBrowserPrint) {
-            window.print();
-          } else {
-            toast.success("Struk berhasil dicetak ke printer thermal");
-          }
-        } catch (err) {
-          const message =
-            err instanceof Error ? err.message : "Gagal mencetak ke printer thermal";
-          toast.error(`${message}. Membuka dialog cetak browser...`);
-          window.print();
-        } finally {
-          setIsPrinting(false);
-        }
-        return;
-      }
-
-      window.print();
-    },
-    [transaction, receiptItems, cart, settings.printerMode]
-  );
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -276,34 +183,25 @@ export default function KasirPage() {
         e.preventDefault();
         if (cart.length > 0) setIsPaymentOpen(true);
       }
-      if (e.key === "F5") {
-        e.preventDefault();
-        toast.info("Transaksi disimpan ke draf (Simulasi)");
-      }
       if (e.key === "F7") {
         e.preventDefault();
-        if (transaction) void handlePrint();
+        if (transaction) handlePrint();
         else toast.error("Belum ada transaksi selesai untuk dicetak");
-      }
-      if (e.key === "F6") {
-        e.preventDefault();
-        toast.info("Transaksi ditunda (Simulasi)");
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [cart, transaction, handlePrint]);
+  }, [cart, transaction]);
 
   useEffect(() => {
     setCurrentPage(1);
   }, [search, categoryFilter]);
 
   const filteredProducts = products.filter((p) => {
-    const query = search.trim().toLowerCase();
+    const q = search.toLowerCase();
     const matchSearch =
-      !query ||
-      p.name.toLowerCase().includes(query) ||
-      Boolean(p.barcode && p.barcode.toLowerCase().includes(query));
+      p.name.toLowerCase().includes(q) ||
+      Boolean(p.barcode && p.barcode.toLowerCase().includes(q));
     const matchCategory = categoryFilter === "all" || p.category.name === categoryFilter;
     return matchSearch && matchCategory;
   });
@@ -345,102 +243,12 @@ export default function KasirPage() {
           quantity: 1,
           discount: 0,
           subtotal: Number(product.sellPrice),
+          imageUrl: product.imageUrl,
+          categoryName: product.category?.name,
         },
       ];
     });
   }, []);
-
-  const handleBarcodeScanned = useCallback(
-    async (rawBarcode: string, source: "usb" | "webcam" | "mobile") => {
-      const code = rawBarcode.trim();
-      if (!code) return;
-
-      let matched: Product | undefined = productsRef.current.find(
-        (p) => p.barcode?.trim() === code
-      );
-
-      if (!matched) {
-        try {
-          const res = await fetch(`/api/products?barcode=${encodeURIComponent(code)}`);
-          if (res.ok) {
-            const data = await res.json();
-            if (data?.product) {
-              matched = data.product as Product;
-              setProducts((prev) =>
-                prev.some((p) => p.id === matched!.id) ? prev : [...prev, matched!]
-              );
-            }
-          }
-        } catch {
-          // Fallback to not-found state below
-        }
-      }
-
-      if (matched) {
-        addToCart(matched);
-        if (source !== "webcam") {
-          playScanSuccessBeep();
-        }
-        const label = `✓ ${matched.name} (${formatRupiah(matched.sellPrice)})`;
-        setLastScannedLabel(label);
-        toast.success(label);
-      } else {
-        playScanErrorBeep();
-        setLastScannedLabel(`✗ Barcode ${code} tidak ditemukan`);
-        toast.error(`Barcode ${code} belum terdaftar di Produk`);
-      }
-    },
-    [addToCart]
-  );
-
-  // USB / Bluetooth HID keyboard-wedge barcode scanner (always ready)
-  useHardwareScanner({
-    onScan: (code) => {
-      void handleBarcodeScanned(code, "usb");
-    },
-    enabled: !isPaymentOpen,
-  });
-
-  // Real-time HP Samsung SSE listener
-  useEffect(() => {
-    if (!scannerSessionId) return;
-
-    const es = new EventSource(
-      `/api/scanner/stream?session=${encodeURIComponent(scannerSessionId)}`
-    );
-
-    const onConnected = (event: MessageEvent) => {
-      try {
-        const payload = JSON.parse(event.data);
-        if (typeof payload?.mobileConnected === "boolean") {
-          setMobileConnected(payload.mobileConnected);
-        }
-      } catch {
-        // Ignore parse error
-      }
-    };
-
-    const onScan = (event: MessageEvent) => {
-      try {
-        const payload = JSON.parse(event.data);
-        setMobileConnected(true);
-        if (payload?.barcode) {
-          void handleBarcodeScanned(String(payload.barcode), "mobile");
-        }
-      } catch {
-        // Ignore parse error
-      }
-    };
-
-    es.addEventListener("connected", onConnected as EventListener);
-    es.addEventListener("scan", onScan as EventListener);
-
-    return () => {
-      es.removeEventListener("connected", onConnected as EventListener);
-      es.removeEventListener("scan", onScan as EventListener);
-      es.close();
-    };
-  }, [scannerSessionId, handleBarcodeScanned]);
 
   const updateQuantity = (productId: string, newQty: number) => {
     if (newQty <= 0) {
@@ -465,7 +273,7 @@ export default function KasirPage() {
     setCart((prev) =>
       prev.map((item) =>
         item.productId === productId
-          ? { ...item, discount: disc, subtotal: item.quantity * item.sellPrice - disc }
+          ? { ...item, discount: disc, subtotal: Math.max(0, item.quantity * item.sellPrice - disc) }
           : item
       )
     );
@@ -475,15 +283,16 @@ export default function KasirPage() {
     setCart((prev) => prev.filter((item) => item.productId !== productId));
   };
 
+  const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
   const subtotal = cart.reduce((sum, item) => sum + item.subtotal, 0);
   const totalDiscount = parseFloat(discount || "0");
-  const total = subtotal - totalDiscount;
+  const total = Math.max(0, subtotal - totalDiscount);
   const paid = parseFloat(paidAmount || "0");
   const change = paid - total;
 
   const handlePayment = async () => {
     if (cart.length === 0) return;
-    if (!paidAmount || paid < total) {
+    if (!createDebt && (!paidAmount || paid < total)) {
       toast.error("Uang diterima kurang");
       return;
     }
@@ -506,25 +315,23 @@ export default function KasirPage() {
       });
       if (!res.ok) throw new Error((await res.json()).error || "Gagal");
       const data = await res.json();
-      const soldItems = [...cart];
       setTransaction(data);
-      setReceiptItems(soldItems);
+      setReceiptItems([...cart]);
       setIsPaymentOpen(false);
       setIsReceiptOpen(true);
+      setMobileCartOpen(false);
       setCart([]);
       setPaidAmount("");
       setDiscount("");
       setCustomerName("");
       setCreateDebt(false);
 
-      // Refresh products to get updated stock
       const productsRes = await fetch("/api/products?limit=500");
       const productsData = await productsRes.json();
       setProducts(productsData.products || []);
       toast.success(`Transaksi ${data.invoiceNumber} berhasil`);
-
-      if (settings.autoPrintReceipt) {
-        void handlePrint(data, soldItems);
+      if (printerSettings.autoPrintReceipt) {
+        void handlePrint(data);
       }
     } catch (err: any) {
       toast.error(err.message || "Transaksi gagal");
@@ -533,91 +340,190 @@ export default function KasirPage() {
     }
   };
 
+  const handleBarcodeScanned = useCallback(
+    async (rawCode: string, source: "usb" | "webcam" | "mobile") => {
+      const code = rawCode.trim();
+      if (!code) return;
+
+      let matched = products.find((p) => p.barcode === code);
+      if (!matched) {
+        try {
+          const res = await fetch(`/api/products?barcode=${encodeURIComponent(code)}`);
+          if (res.ok) {
+            const data = await res.json();
+            matched = data.product || data.products?.[0];
+          }
+        } catch {
+          // ignore network error
+        }
+      }
+
+      if (matched) {
+        addToCart(matched);
+        playScanSuccessBeep();
+        const label = `✓ ${matched.name} (${formatRupiah(matched.sellPrice)})`;
+        setLastScannedLabel(label);
+        const srcTag = source === "mobile" ? "HP" : source === "webcam" ? "Webcam" : "USB";
+        toast.success(`[${srcTag}] +1 ${matched.name}`);
+      } else {
+        playScanErrorBeep();
+        setLastScannedLabel(`✗ Barcode ${code} tidak ditemukan`);
+        toast.error(`Barcode ${code} belum terdaftar di Produk`);
+      }
+    },
+    [products, addToCart]
+  );
+
+  useHardwareScanner({
+    onScan: (code) => {
+      void handleBarcodeScanned(code, "usb");
+    },
+    enabled: !isPaymentOpen,
+  });
+
+  useEffect(() => {
+    fetch("/api/scanner/session")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.sessionId) {
+          setScannerSessionId(data.sessionId);
+          setMobileConnected(Boolean(data.status?.mobileConnected));
+        }
+      })
+      .catch(() => null);
+  }, []);
+
+  const handleBarcodeScannedRef = useRef(handleBarcodeScanned);
+  useEffect(() => {
+    handleBarcodeScannedRef.current = handleBarcodeScanned;
+  }, [handleBarcodeScanned]);
+
+  useEffect(() => {
+    if (!scannerSessionId) return;
+    const es = new EventSource(`/api/scanner/stream?session=${encodeURIComponent(scannerSessionId)}`);
+    es.addEventListener("connected", (evt) => {
+      try {
+        const data = JSON.parse((evt as MessageEvent).data);
+        setMobileConnected(Boolean(data?.mobileConnected));
+      } catch {
+        // ignore
+      }
+    });
+    es.addEventListener("scan", (evt) => {
+      try {
+        const data = JSON.parse((evt as MessageEvent).data);
+        if (data?.barcode) {
+          setMobileConnected(true);
+          void handleBarcodeScannedRef.current(String(data.barcode), "mobile");
+        }
+      } catch {
+        // ignore
+      }
+    });
+    return () => {
+      es.close();
+    };
+  }, [scannerSessionId]);
+
+  const handlePrint = async (tx?: TransactionResult) => {
+    const targetTx = tx || transaction;
+    if (
+      targetTx &&
+      (printerSettings.printerMode === "cups" || printerSettings.printerMode === "network")
+    ) {
+      try {
+        const res = await fetch("/api/printer/print", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ transactionId: targetTx.id }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Gagal mencetak");
+        if (data.useBrowserPrint) {
+          window.print();
+          return;
+        }
+        toast.success(data.message || "Struk berhasil dicetak ke printer thermal");
+      } catch (err: any) {
+        toast.error(`${err.message || "Printer thermal gagal"} — membuka cetak browser`);
+        window.print();
+      }
+      return;
+    }
+    window.print();
+  };
+
+  const quickCashAmounts = [total, Math.ceil(total / 10000) * 10000, Math.ceil(total / 50000) * 50000, 100000].filter(
+    (v, i, arr) => v >= total && arr.indexOf(v) === i
+  );
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-96">
-        <div className="border-[3px] border-black bg-[#FFD400] text-black font-black uppercase px-6 py-3.5 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] text-sm tracking-widest">
-          Memuat Data...
+        <div className="rounded-full bg-white px-6 py-3 text-sm font-semibold text-[#5B5CE6] shadow-md border border-slate-200/70">
+          Memuat katalog kasir...
         </div>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col xl:flex-row gap-6 h-auto xl:h-[calc(100vh-6.5rem)] overflow-visible xl:overflow-hidden text-black font-sans pb-16 xl:pb-0">
-      {/* Left: Product Grid & Controls */}
+    <div className="flex flex-col xl:flex-row gap-6 h-auto xl:h-[calc(100vh-4.5rem)] overflow-visible xl:overflow-hidden pb-16 xl:pb-0">
+      {/* Left: Product Catalog */}
       <div className="flex-1 flex flex-col gap-4 min-w-0">
-        
-        {/* Top bar: Search & Scanner Toolbar */}
-        <div className="flex flex-col sm:flex-row gap-2.5 w-full">
-          <div className="relative flex-1 min-w-0">
-            <Search className="pointer-events-none absolute left-3 top-1/2 z-10 h-5 w-5 -translate-y-1/2 text-black stroke-[2.5px]" />
+        {/* Top Search Bar + Scanner Toolbar */}
+        <div className="flex flex-col sm:flex-row gap-2.5">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-4 top-1/2 z-10 h-4.5 w-4.5 -translate-y-1/2 text-slate-400" />
             <input
               ref={searchRef}
               type="text"
-              placeholder="Cari produk / barcode... (Ctrl+K)"
+              placeholder="Cari produk atau scan barcode... (Ctrl+K)"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-3 border-[3px] border-black bg-white font-bold text-black placeholder-zinc-500 focus:outline-none focus:bg-zinc-50 rounded-none shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] text-sm"
+              className="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-white border border-slate-200/80 text-sm font-medium text-[#151D3B] placeholder:text-slate-400 shadow-[0_4px_16px_-4px_rgba(91,92,230,0.06)] focus:border-[#5B5CE6] focus:outline-none focus:ring-4 focus:ring-[#5B5CE6]/10 transition-all"
               autoFocus
             />
           </div>
-
-          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setIsWebcamOpen(true)}
-              className="flex items-center gap-1.5 px-3.5 py-3 border-[3px] border-black bg-[#FFD400] text-black font-black uppercase text-[11px] tracking-wider rounded-none shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[-1px] hover:translate-y-[-1px] hover:shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer whitespace-nowrap"
-              title="Buka kamera webcam untuk scan barcode"
+              className="inline-flex items-center gap-1.5 px-4 py-3 rounded-2xl bg-white border border-slate-200/80 text-xs font-semibold text-[#151D3B] hover:bg-[#EEF0FF] hover:text-[#5B5CE6] hover:border-[#5B5CE6]/30 shadow-[0_4px_16px_-4px_rgba(91,92,230,0.06)] transition-all cursor-pointer whitespace-nowrap"
             >
-              <Camera className="h-4 w-4 stroke-[2.5px]" />
-              <span>Scan Webcam</span>
+              <Camera className="h-4 w-4 text-[#5B5CE6]" />
+              Webcam
             </button>
-
             <button
               type="button"
-              onClick={() => setIsMobileModalOpen(true)}
-              className="relative flex items-center gap-1.5 px-3.5 py-3 border-[3px] border-black bg-[#1E3FCF] text-white font-black uppercase text-[11px] tracking-wider rounded-none shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[-1px] hover:translate-y-[-1px] hover:shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer whitespace-nowrap"
-              title={mobileConnected ? "HP Samsung terhubung" : "Hubungkan HP Samsung sebagai scanner"}
+              onClick={() => setIsMobileScannerOpen(true)}
+              className="relative inline-flex items-center gap-1.5 px-4 py-3 rounded-2xl bg-white border border-slate-200/80 text-xs font-semibold text-[#151D3B] hover:bg-[#EEF0FF] hover:text-[#5B5CE6] hover:border-[#5B5CE6]/30 shadow-[0_4px_16px_-4px_rgba(91,92,230,0.06)] transition-all cursor-pointer whitespace-nowrap"
             >
-              <Smartphone className="h-4 w-4 stroke-[2.5px]" />
-              <span>Scan HP</span>
+              <Smartphone className="h-4 w-4 text-[#5B5CE6]" />
+              Scan HP
               {mobileConnected && (
-                <span
-                  className="ml-0.5 h-2.5 w-2.5 rounded-full bg-[#22C55E] border border-black animate-pulse"
-                  aria-label="HP terhubung"
-                />
+                <span className="h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-emerald-200" title="HP Terhubung" />
               )}
             </button>
-
-            <div
-              className={cn(
-                "hidden md:flex items-center gap-1.5 px-2.5 py-2 border-2 border-black font-black uppercase text-[10px] tracking-wide shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] whitespace-nowrap",
-                mobileConnected
-                  ? "bg-[#22C55E] text-white"
-                  : "bg-white text-black"
-              )}
-              title={
-                mobileConnected
-                  ? "HP Android terhubung dan siap mengirim hasil scan"
-                  : "Scanner USB/Bluetooth siap dipakai langsung tanpa klik input"
-              }
+            <span
+              className="hidden 2xl:inline-flex items-center gap-1.5 px-3 py-3 rounded-2xl bg-[#ECF8F2] text-emerald-700 text-[11px] font-semibold whitespace-nowrap"
+              title="USB / Bluetooth HID Scanner siap digunakan"
             >
-              <ScanBarcode className="h-3.5 w-3.5 stroke-[2.5px]" />
-              <span>{mobileConnected ? "HP Terhubung" : "USB Scanner Siap"}</span>
-            </div>
+              <ScanBarcode className="h-3.5 w-3.5" />
+              USB Siap
+            </span>
           </div>
         </div>
 
-        {/* Categories Pills */}
-        <div className="flex gap-2 overflow-x-auto pb-1.5 scrollbar-thin scrollbar-thumb-black scrollbar-track-transparent">
+        {/* Category Pill Chips */}
+        <div className="flex gap-2 overflow-x-auto pb-1">
           <button
             onClick={() => setCategoryFilter("all")}
             className={cn(
-              "px-4 py-2 border-2 border-black font-black uppercase text-[10px] tracking-wider rounded-none transition-all cursor-pointer whitespace-nowrap",
+              "px-4 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap",
               categoryFilter === "all"
-                ? "bg-[#22C55E] text-white shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] translate-x-[-1px] translate-y-[-1px]"
-                : "bg-white text-black hover:bg-zinc-100 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] active:translate-x-0 active:translate-y-0 active:shadow-none"
+                ? "bg-[#5B5CE6] text-white shadow-[0_6px_16px_-4px_rgba(91,92,230,0.45)]"
+                : "bg-white text-slate-600 border border-slate-200/80 hover:bg-[#EEF0FF] hover:text-[#5B5CE6]"
             )}
           >
             Semua
@@ -627,10 +533,10 @@ export default function KasirPage() {
               key={cat.id}
               onClick={() => setCategoryFilter(cat.name)}
               className={cn(
-                "px-4 py-2 border-2 border-black font-black uppercase text-[10px] tracking-wider rounded-none transition-all cursor-pointer whitespace-nowrap",
+                "px-4 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap",
                 categoryFilter === cat.name
-                  ? "bg-[#22C55E] text-white shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] translate-x-[-1px] translate-y-[-1px]"
-                  : "bg-white text-black hover:bg-zinc-100 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] active:translate-x-0 active:translate-y-0 active:shadow-none"
+                  ? "bg-[#5B5CE6] text-white shadow-[0_6px_16px_-4px_rgba(91,92,230,0.45)]"
+                  : "bg-white text-slate-600 border border-slate-200/80 hover:bg-[#EEF0FF] hover:text-[#5B5CE6]"
               )}
             >
               {cat.name}
@@ -638,13 +544,14 @@ export default function KasirPage() {
           ))}
         </div>
 
-        {/* Product Cards Container */}
+        {/* Product Grid */}
         <div className="flex-1 overflow-y-auto pr-1">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5">
             {currentProducts.map((product) => {
-              const pastelBg = getPastelColor(product.category?.name || "");
+              const softBg = getSoftBg(product.category?.name || "");
               const isLowStock = product.stock <= Number(product.minStock || 5);
               const isOut = product.stock <= 0;
+              const inCartQty = cart.find((c) => c.productId === product.id)?.quantity || 0;
 
               return (
                 <button
@@ -652,376 +559,479 @@ export default function KasirPage() {
                   onClick={() => addToCart(product)}
                   disabled={isOut}
                   className={cn(
-                    "flex flex-col border-[3px] border-black bg-white text-left transition-all rounded-none overflow-hidden select-none",
+                    "group relative flex flex-col rounded-3xl bg-white p-3 text-left border border-slate-200/70 shadow-[0_4px_20px_-6px_rgba(21,29,59,0.07)] transition-all select-none",
                     isOut
-                      ? "opacity-60 cursor-not-allowed bg-zinc-100"
-                      : "cursor-pointer hover:translate-x-[-2px] hover:translate-y-[-2px] hover:shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] active:translate-x-0 active:translate-y-0 active:shadow-none"
+                      ? "opacity-55 cursor-not-allowed"
+                      : "cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_12px_28px_-8px_rgba(91,92,230,0.16)] hover:border-[#5B5CE6]/30 active:scale-[0.98]"
                   )}
                 >
-                  {/* Category colored header with icon OR image */}
-                  <div className="h-20 w-full relative border-b-2 border-black overflow-hidden flex items-center justify-center bg-zinc-100 shrink-0">
+                  {/* In-cart badge */}
+                  {inCartQty > 0 && (
+                    <span className="absolute top-4.5 right-4.5 z-10 flex h-6 min-w-6 items-center justify-center rounded-full bg-[#5B5CE6] px-1.5 text-[11px] font-bold text-white shadow-md">
+                      {inCartQty}
+                    </span>
+                  )}
+
+                  {/* Warm-neutral rounded thumbnail (inspired by Image 2) */}
+                  <div
+                    className={cn(
+                      "h-28 w-full rounded-2xl overflow-hidden flex items-center justify-center shrink-0 mb-3",
+                      product.imageUrl ? "bg-[#F4EFEA]" : softBg
+                    )}
+                  >
                     {product.imageUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={product.imageUrl}
                         alt={product.name}
-                        className="w-full h-full object-cover"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       />
                     ) : (
-                      <div className={cn("w-full h-full flex items-center justify-center", pastelBg)}>
-                        {getProductIcon(product.category?.name || "")}
-                      </div>
+                      getProductIcon(product.category?.name || "", "h-9 w-9")
                     )}
                   </div>
-                  {/* Name and Stock */}
-                  <div className="p-3 flex-1 flex flex-col justify-between bg-white min-h-[4.5rem]">
-                    <p className="font-bold text-xs uppercase text-black line-clamp-2 leading-tight">
-                      {product.name}
-                    </p>
-                    <p className={cn(
-                      "text-[9px] font-black uppercase mt-1.5",
-                      isOut ? "text-red-600" : isLowStock ? "text-amber-600" : "text-zinc-500"
-                    )}>
-                      Stok: {product.stock} {product.unit} {isOut && "(HABIS)"}
-                    </p>
-                  </div>
-                  {/* Price Banner */}
-                  <div className="bg-[#1E3FCF] border-t-2 border-black text-white font-black text-[11px] text-center py-2 uppercase tracking-wider">
-                    {formatRupiah(product.sellPrice)}
+
+                  {/* Product Info */}
+                  <div className="flex-1 flex flex-col justify-between px-0.5">
+                    <div>
+                      <p className="font-semibold text-xs sm:text-[13px] text-[#151D3B] line-clamp-2 leading-snug">
+                        {product.name}
+                      </p>
+                      <p
+                        className={cn(
+                          "text-[11px] font-medium mt-1",
+                          isOut
+                            ? "text-[#EF4444]"
+                            : isLowStock
+                              ? "text-amber-600"
+                              : "text-slate-400"
+                        )}
+                      >
+                        {isOut ? "Stok habis" : `${product.stock} ${product.unit}`}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center justify-between mt-3 pt-2 border-t border-slate-100">
+                      <span className="font-extrabold text-xs sm:text-sm text-[#151D3B] tabular-nums">
+                        {formatRupiah(product.sellPrice)}
+                      </span>
+                      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#F5F7FF] text-[#5B5CE6] group-hover:bg-[#5B5CE6] group-hover:text-white transition-colors">
+                        <Plus className="h-3.5 w-3.5 stroke-[2.5px]" />
+                      </span>
+                    </div>
                   </div>
                 </button>
               );
             })}
             {filteredProducts.length === 0 && (
-              <div className="col-span-full border-[3px] border-dashed border-black bg-white p-12 text-center text-sm font-bold uppercase text-zinc-500">
-                Produk tidak ditemukan
+              <div className="col-span-full rounded-3xl border border-dashed border-slate-300 bg-white p-12 text-center">
+                <p className="text-sm font-semibold text-slate-500">Produk tidak ditemukan</p>
+                <p className="text-xs text-slate-400 mt-1">Coba kata kunci atau kategori lain</p>
               </div>
             )}
           </div>
         </div>
 
-        {/* Pagination bar */}
-        <div className="flex items-center justify-between border-[3px] border-black bg-white p-3 shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] rounded-none">
-          <button
-            onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-            disabled={currentPage === 1}
-            className="px-3 sm:px-4 py-1.5 border-2 border-black bg-white text-black font-black uppercase text-[10px] rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-zinc-100 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:opacity-50 disabled:pointer-events-none transition-all cursor-pointer"
-          >
-            ‹ Prev
-          </button>
-          <div className="flex gap-1 sm:gap-1.5 overflow-x-auto max-w-[180px] sm:max-w-none">
-            {Array.from({ length: totalPages }).map((_, i) => {
-              const pageNum = i + 1;
-              return (
-                <button
-                  key={pageNum}
-                  onClick={() => setCurrentPage(pageNum)}
-                  className={cn(
-                    "w-7 h-7 flex items-center justify-center border-2 border-black font-black text-xs rounded-none transition-all shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] cursor-pointer shrink-0",
-                    currentPage === pageNum
-                      ? "bg-[#22C55E] text-white"
-                      : "bg-white text-black hover:bg-zinc-100"
-                  )}
-                >
-                  {pageNum}
-                </button>
-              );
-            })}
+        {/* Clean Pagination */}
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between rounded-2xl bg-white px-4 py-2.5 border border-slate-200/70 shadow-2xs">
+            <button
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              disabled={currentPage === 1}
+              className="inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-[#F5F7FF] disabled:opacity-40 cursor-pointer"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              Prev
+            </button>
+            <div className="flex gap-1.5">
+              {Array.from({ length: totalPages }).map((_, i) => {
+                const pageNum = i + 1;
+                return (
+                  <button
+                    key={pageNum}
+                    onClick={() => setCurrentPage(pageNum)}
+                    className={cn(
+                      "h-8 w-8 rounded-full text-xs font-bold transition-all cursor-pointer",
+                      currentPage === pageNum
+                        ? "bg-[#5B5CE6] text-white shadow-sm"
+                        : "text-slate-500 hover:bg-[#F5F7FF]"
+                    )}
+                  >
+                    {pageNum}
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              disabled={currentPage === totalPages}
+              className="inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-[#F5F7FF] disabled:opacity-40 cursor-pointer"
+            >
+              Next
+              <ChevronRight className="h-4 w-4" />
+            </button>
           </div>
-          <button
-            onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-            disabled={currentPage === totalPages}
-            className="px-3 sm:px-4 py-1.5 border-2 border-black bg-white text-black font-black uppercase text-[10px] rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-zinc-100 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:opacity-50 disabled:pointer-events-none transition-all cursor-pointer"
-          >
-            Next ›
-          </button>
-        </div>
-
+        )}
       </div>
 
-      {/* Floating Action Cart Bar for Mobile */}
+      {/* Mobile Floating Cart Pill */}
       {cart.length > 0 && (
-        <div className="fixed bottom-16 left-3 right-3 z-30 xl:hidden">
+        <div className="fixed bottom-20 left-4 right-4 z-30 xl:hidden">
           <button
             onClick={() => setMobileCartOpen(true)}
-            className="w-full flex items-center justify-between p-3.5 border-[3px] border-black bg-[#22C55E] text-white font-black uppercase text-xs shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] active:translate-x-[1px] active:translate-y-[1px]"
+            className="w-full flex items-center justify-between px-5 py-3.5 rounded-2xl bg-[#111827] text-white font-semibold text-sm shadow-[0_12px_28px_-6px_rgba(17,24,39,0.5)] active:scale-[0.99] transition-transform"
           >
-            <div className="flex items-center gap-2">
-              <ShoppingCart className="h-5 w-5 stroke-[2.5px]" />
-              <span>KERANJANG ({cart.length} ITEM)</span>
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-[#5B5CE6] px-1.5 text-xs font-bold">
+                {totalItems}
+              </span>
+              <span>Keranjang</span>
             </div>
-            <span className="text-sm font-mono tracking-wider">{formatRupiah(total)} ›</span>
+            <span className="font-bold tabular-nums">{formatRupiah(total)}</span>
           </button>
         </div>
       )}
 
-      {/* Backdrop overlay for Mobile Cart Drawer */}
+      {/* Mobile Cart Backdrop */}
       {mobileCartOpen && (
         <div
-          className="fixed inset-0 z-45 bg-black/60 xl:hidden"
+          className="fixed inset-0 z-45 bg-[#151D3B]/45 backdrop-blur-xs xl:hidden"
           onClick={() => setMobileCartOpen(false)}
           aria-hidden="true"
         />
       )}
 
-      {/* Right: Cart Panel (Fixed Desktop, Slide-up Bottom Drawer on Mobile) */}
+      {/* Right: Cart Panel — Directly inspired by Reference Image 2 */}
       <div
         className={cn(
-          "w-full xl:w-[380px] flex flex-col border-[3px] border-black bg-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] rounded-none h-[85vh] xl:h-full overflow-hidden transition-all duration-200",
-          "fixed inset-x-0 bottom-0 z-50 rounded-t-xl xl:static xl:z-auto xl:rounded-none",
+          "w-full xl:w-[410px] flex flex-col bg-[#F8F8FA] xl:bg-white rounded-t-[32px] xl:rounded-[30px] border border-slate-200/80 shadow-[0_12px_40px_-10px_rgba(21,29,59,0.12)] h-[86vh] xl:h-full overflow-hidden transition-transform duration-200",
+          "fixed inset-x-0 bottom-0 z-50 xl:static xl:z-auto",
           mobileCartOpen ? "translate-y-0" : "translate-y-full xl:translate-y-0"
         )}
       >
-        
-        {/* Cart Header */}
-        <div className="p-3.5 sm:p-4 border-b-[3px] border-black flex items-center justify-between bg-white shrink-0">
-          <h2 className="font-black text-xs sm:text-sm uppercase tracking-wider flex items-center gap-2">
-            <ShoppingCart className="h-4.5 w-4.5 text-black stroke-[2.5px]" />
-            KERANJANG ({cart.length})
-          </h2>
-          <div className="flex items-center gap-2">
+        {/* Cart Header (Image 2: "cart  4 items" + "×") */}
+        <div className="px-6 pt-5 pb-3 flex items-center justify-between shrink-0 bg-white">
+          <div className="flex items-baseline gap-2.5">
+            <h2 className="text-xl font-bold tracking-tight text-[#111827]">Keranjang</h2>
+            <span className="text-sm font-medium text-slate-400">
+              {totalItems} item
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
             {cart.length > 0 && (
               <button
                 onClick={() => setCart([])}
-                className="flex items-center gap-1 px-2.5 py-1.5 border-2 border-black bg-[#EF4444] text-white font-black uppercase text-[9px] rounded-none shadow-[1px_1px_0px_0px_rgba(0,0,0,1)] hover:bg-red-600 active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+                title="Kosongkan keranjang"
+                className="px-2.5 py-1 rounded-full text-xs font-semibold text-slate-400 hover:bg-[#FDE8E8] hover:text-[#EF4444] transition-colors cursor-pointer"
               >
-                <Trash2 className="h-3 w-3" />
-                Kosongkan
+                Hapus semua
               </button>
             )}
             <button
               onClick={() => setMobileCartOpen(false)}
-              className="xl:hidden p-1 border-2 border-black bg-zinc-100 hover:bg-zinc-200 text-black"
+              className="xl:hidden flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200"
               aria-label="Tutup keranjang"
             >
-              <X className="h-4 w-4 stroke-[2.5px]" />
+              <X className="h-4 w-4" />
             </button>
           </div>
         </div>
 
-        {/* Cart Items */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-zinc-50/50">
+        {/* Store Location Pill (inspired by "Nikolskaya 24" pill in Image 2) */}
+        <div className="px-5 pb-3 bg-white">
+          <div className="flex items-center gap-2.5 rounded-2xl bg-[#F6F6F9] px-4 py-2.5 text-sm font-medium text-[#151D3B]">
+            <MapPin className="h-4 w-4 text-slate-400 shrink-0" />
+            <span className="truncate">{storeName}</span>
+            <span className="ml-auto text-[11px] font-semibold text-[#5B5CE6] bg-[#EEF0FF] px-2 py-0.5 rounded-full">
+              Kasir Aktif
+            </span>
+          </div>
+        </div>
+
+        {/* Cart Items List (Image 2 style cards + soft coral delete block) */}
+        <div className="flex-1 overflow-y-auto px-5 py-3 space-y-3 bg-[#F7F7FA]">
           {cart.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-zinc-400 p-4 border-[3px] border-dashed border-zinc-300 bg-white">
-              <ShoppingCart className="h-10 w-10 mb-2 stroke-[2px] text-zinc-300" />
-              <p className="text-xs font-black uppercase text-zinc-400 tracking-wider">Belum ada item</p>
-              <p className="text-[10px] text-zinc-400 text-center mt-1">Klik produk di katalog untuk menambahkan</p>
+            <div className="h-full flex flex-col items-center justify-center text-center p-6 rounded-3xl bg-white/80 border border-dashed border-slate-200">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EEF0FF] text-[#5B5CE6] mb-3">
+                <ShoppingCart className="h-6 w-6" />
+              </div>
+              <p className="text-sm font-bold text-[#151D3B]">Keranjang masih kosong</p>
+              <p className="text-xs text-slate-400 mt-1 max-w-[200px]">
+                Pilih produk di katalog untuk mulai menambahkan pesanan
+              </p>
             </div>
           ) : (
-            cart.map((item) => (
-              <div 
-                key={item.productId} 
-                className="border-2 border-black bg-white p-3 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] rounded-none"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <p className="font-bold text-xs uppercase text-black truncate flex-1">{item.name}</p>
+            cart.map((item) => {
+              const originalLineTotal = item.sellPrice * item.quantity;
+              return (
+                <div key={item.productId} className="flex items-stretch gap-2">
+                  {/* Main White Item Card */}
+                  <div className="flex-1 min-w-0 rounded-2xl bg-white p-3 shadow-[0_2px_12px_-4px_rgba(17,24,39,0.06)] border border-slate-100">
+                    <div className="flex gap-3">
+                      {/* Rounded Square Thumbnail */}
+                      <div
+                        className={cn(
+                          "h-16 w-16 rounded-xl overflow-hidden shrink-0 flex items-center justify-center",
+                          item.imageUrl ? "bg-[#F4EFEA]" : getSoftBg(item.categoryName || "")
+                        )}
+                      >
+                        {item.imageUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={item.imageUrl}
+                            alt={item.name}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          getProductIcon(item.categoryName || "", "h-6 w-6")
+                        )}
+                      </div>
+
+                      {/* Title, Unit, Stepper & Price */}
+                      <div className="flex-1 min-w-0 flex flex-col justify-between">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-semibold text-xs sm:text-[13px] text-[#111827] leading-snug line-clamp-2">
+                              {item.name}
+                            </p>
+                            <p className="text-[11px] text-slate-400 mt-0.5">
+                              {formatRupiah(item.sellPrice)} / {item.unit}
+                            </p>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <p className="font-bold text-xs sm:text-sm text-[#111827] tabular-nums">
+                              {formatRupiah(item.subtotal)}
+                            </p>
+                            {item.discount > 0 && (
+                              <p className="text-[11px] text-slate-400 line-through tabular-nums">
+                                {formatRupiah(originalLineTotal)}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Pill Quantity Stepper (- 2 +) + Optional Discount */}
+                        <div className="flex items-center justify-between gap-2 mt-2.5">
+                          <div className="inline-flex items-center rounded-xl bg-[#F3F4F6] px-1 py-0.5">
+                            <button
+                              onClick={() => updateQuantity(item.productId, item.quantity - 1)}
+                              className="flex h-6 w-6 items-center justify-center rounded-lg text-[#111827] hover:bg-white transition-colors cursor-pointer"
+                              aria-label="Kurangi jumlah"
+                            >
+                              <Minus className="h-3 w-3" />
+                            </button>
+                            <span className="w-7 text-center text-xs font-bold text-[#111827] tabular-nums">
+                              {item.quantity}
+                            </span>
+                            <button
+                              onClick={() => updateQuantity(item.productId, item.quantity + 1)}
+                              className="flex h-6 w-6 items-center justify-center rounded-lg text-[#111827] hover:bg-white transition-colors cursor-pointer"
+                              aria-label="Tambah jumlah"
+                            >
+                              <Plus className="h-3 w-3" />
+                            </button>
+                          </div>
+
+                          <div className="flex items-center gap-1">
+                            <Tag className="h-3 w-3 text-slate-400" />
+                            <input
+                              type="number"
+                              min="0"
+                              value={item.discount || ""}
+                              onChange={(e) =>
+                                updateDiscount(item.productId, parseFloat(e.target.value) || 0)
+                              }
+                              className="h-6 w-16 rounded-lg bg-[#F8F9FE] border border-slate-200 px-1.5 text-[11px] text-right font-medium text-[#151D3B] tabular-nums focus:border-[#5B5CE6] focus:outline-none"
+                              placeholder="Diskon"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Soft Coral Delete Block (Reference Image 2!) */}
                   <button
                     onClick={() => removeItem(item.productId)}
-                    className="p-1 border-2 border-black bg-[#EF4444] text-white hover:bg-red-600 rounded-none transition-all shadow-[1px_1px_0px_0px_rgba(0,0,0,1)] cursor-pointer"
+                    aria-label={`Hapus ${item.name}`}
+                    className="w-11 shrink-0 rounded-2xl bg-[#FDE2E2] hover:bg-[#FCA5A5]/40 text-[#EF4444] flex items-center justify-center transition-colors cursor-pointer"
                   >
-                    <X className="h-3 w-3 stroke-[2.5px]" />
+                    <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
-                
-                <div className="flex items-center justify-between mt-2.5">
-                  <span className="text-[11px] font-bold text-zinc-600">
-                    {formatRupiah(item.sellPrice)}/{item.unit}
-                  </span>
-                  
-                  {/* Quantity Stepper */}
-                  <div className="flex items-center gap-1">
-                    <button
-                      onClick={() => updateQuantity(item.productId, item.quantity - 1)}
-                      className="h-6.5 w-6.5 border-2 border-black bg-white text-black font-black flex items-center justify-center hover:bg-zinc-100 active:translate-y-[1px] active:shadow-none shadow-[1px_1px_0px_0px_rgba(0,0,0,1)] rounded-none cursor-pointer"
-                    >
-                      <Minus className="h-3 w-3 stroke-[2.5px]" />
-                    </button>
-                    <span className="w-8 text-center text-xs font-mono font-black">{item.quantity}</span>
-                    <button
-                      onClick={() => updateQuantity(item.productId, item.quantity + 1)}
-                      className="h-6.5 w-6.5 border-2 border-black bg-white text-black font-black flex items-center justify-center hover:bg-zinc-100 active:translate-y-[1px] active:shadow-none shadow-[1px_1px_0px_0px_rgba(0,0,0,1)] rounded-none cursor-pointer"
-                    >
-                      <Plus className="h-3 w-3 stroke-[2.5px]" />
-                    </button>
-                  </div>
-                </div>
-                
-                {/* Item Discount & Subtotal */}
-                <div className="flex items-center justify-between mt-2.5 pt-2.5 border-t border-dashed border-black/10">
-                  <div className="flex items-center gap-1">
-                    <span className="text-[9px] font-black uppercase text-zinc-500">Potongan:</span>
-                    <input
-                      type="number"
-                      min="0"
-                      value={item.discount || ""}
-                      onChange={(e) => updateDiscount(item.productId, parseFloat(e.target.value) || 0)}
-                      className="h-6 w-20 px-1.5 text-xs border-2 border-black bg-white font-mono font-bold focus:outline-none"
-                      placeholder="0"
-                    />
-                  </div>
-                  <p className="font-black text-xs text-[#22C55E]">{formatRupiah(item.subtotal)}</p>
-                </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
 
-        {/* Pricing Summary */}
-        <div className="border-t-[3px] border-black p-4 space-y-3 bg-white shrink-0">
-          <div className="flex justify-between text-[11px] font-black uppercase text-zinc-600">
-            <span>Subtotal</span>
-            <span className="font-mono font-black">{formatRupiah(subtotal)}</span>
-          </div>
-          <div className="flex items-center justify-between text-[11px] font-black uppercase text-zinc-600">
-            <span>Diskon Global</span>
+        {/* Bottom Checkout Area (Reference Image 2: Payment row + Dark Pill Pay CTA) */}
+        <div className="bg-white border-t border-slate-100 px-5 pt-3.5 pb-5 space-y-3 shrink-0">
+          {/* Global Discount Row */}
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span>Diskon Tambahan</span>
             <input
               type="number"
               min="0"
               value={discount}
               onChange={(e) => setDiscount(e.target.value)}
-              className="h-7 w-28 px-2 text-xs text-right font-mono border-2 border-black bg-white font-black focus:outline-none"
-              placeholder="0"
+              className="h-8 w-28 rounded-xl bg-[#F6F6F9] border border-slate-200/80 px-2.5 text-xs text-right font-semibold text-[#151D3B] tabular-nums focus:border-[#5B5CE6] focus:bg-white focus:outline-none"
+              placeholder="Rp 0"
             />
           </div>
-          
-          {/* TOTAL BANNER */}
-          <div className="border-[3px] border-black bg-[#22C55E] text-white p-3 shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] rounded-none flex justify-between items-center select-none">
-            <span className="font-black text-[11px] uppercase tracking-wider">TOTAL AKHIR</span>
-            <span className="text-lg font-black font-mono">{formatRupiah(total)}</span>
-          </div>
-          
-          {/* Pos Action Buttons */}
-          <div className="grid grid-cols-2 gap-2 pt-1.5">
-            <button
-              onClick={() => setIsPaymentOpen(true)}
-              disabled={cart.length === 0}
-              className="col-span-2 flex items-center justify-center gap-2 py-3 border-[3px] border-black bg-[#1E3FCF] text-white font-black uppercase text-xs rounded-none shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[-1px] hover:translate-y-[-1px] hover:shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
-            >
-              <CreditCard className="h-4.5 w-4.5 stroke-[2.5px]" />
-              BAYAR
-            </button>
-            <button
-              onClick={() => toast.info("Draf transaksi berhasil disimpan (Simulasi)")}
-              className="flex items-center justify-center gap-1 py-2 border-2 border-black bg-white text-black font-black uppercase text-[10px] rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-zinc-100 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
-            >
-              SIMPAN
-            </button>
-            <button
-              onClick={() => {
-                if (transaction) void handlePrint();
-                else toast.error("Belum ada transaksi selesai untuk dicetak");
-              }}
-              className="flex items-center justify-center gap-1 py-2 border-2 border-black bg-white text-black font-black uppercase text-[10px] rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-zinc-100 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
-            >
-              CETAK
-            </button>
-            <button
-              onClick={() => toast.info("Transaksi ditunda (Simulasi)")}
-              className="col-span-2 flex items-center justify-center gap-1 py-2 border-2 border-black bg-white text-black font-black uppercase text-[10px] rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-zinc-100 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
-            >
-              TUNDA TRANSAKSI
-            </button>
-          </div>
-        </div>
 
+          {/* Payment Method Info Row (Image 2 style) */}
+          <button
+            type="button"
+            onClick={() => cart.length > 0 && setIsPaymentOpen(true)}
+            disabled={cart.length === 0}
+            className="w-full flex items-center justify-between py-2 text-sm font-semibold text-[#111827] hover:text-[#5B5CE6] disabled:opacity-50 transition-colors cursor-pointer"
+          >
+            <span className="flex items-center gap-2">
+              <CreditCard className="h-4 w-4 text-slate-400" />
+              <span>Pembayaran Tunai / Bon</span>
+            </span>
+            <ChevronRight className="h-4 w-4 text-slate-400" />
+          </button>
+
+          {/* Bold Dark Pill "Pay / Bayar" CTA (Reference Image 2!) */}
+          <button
+            onClick={() => setIsPaymentOpen(true)}
+            disabled={cart.length === 0}
+            className="w-full flex items-center justify-between px-6 py-4 rounded-2xl bg-[#111827] hover:bg-[#1E293B] text-white font-semibold text-sm shadow-[0_10px_24px_-6px_rgba(17,24,39,0.45)] active:scale-[0.99] transition-all disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+          >
+            <span>Bayar</span>
+            <span className="text-base font-bold tabular-nums">{formatRupiah(total)}</span>
+          </button>
+
+          {transaction && (
+            <button
+              onClick={() => void handlePrint()}
+              className="w-full flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold text-[#5B5CE6] bg-[#EEF0FF] hover:bg-[#E0E3FF] transition-colors cursor-pointer"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              Cetak Struk Terakhir ({transaction.invoiceNumber})
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Payment Dialog */}
       <Dialog open={isPaymentOpen} onOpenChange={setIsPaymentOpen}>
-        <DialogContent className="sm:max-w-md border-[3px] border-black bg-white shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] rounded-none text-black">
+        <DialogContent className="sm:max-w-md rounded-3xl border border-slate-200/80 bg-white shadow-2xl text-[#151D3B]">
           <DialogHeader>
-            <DialogTitle className="font-black text-lg uppercase tracking-wider text-black">PEMBAYARAN</DialogTitle>
-            <DialogDescription className="text-xs font-bold text-zinc-500">Rincian transaksi dan input uang kasir</DialogDescription>
+            <DialogTitle className="text-lg font-bold text-[#151D3B]">Pembayaran</DialogTitle>
+            <DialogDescription className="text-xs text-slate-500">
+              Konfirmasi total belanja dan masukkan uang diterima
+            </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 pt-2">
-            
-            {/* Totals Box */}
-            <div className="border-2 border-black bg-zinc-50 p-4 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] rounded-none space-y-2.5">
-              <div className="flex justify-between text-xs font-bold uppercase text-zinc-600">
+
+          <div className="space-y-4 pt-1">
+            {/* Summary Box */}
+            <div className="rounded-2xl bg-[#F5F7FF] p-4 space-y-2">
+              <div className="flex justify-between text-xs text-slate-500">
                 <span>Subtotal</span>
-                <span className="font-mono">{formatRupiah(subtotal)}</span>
+                <span className="font-semibold text-[#151D3B] tabular-nums">
+                  {formatRupiah(subtotal)}
+                </span>
               </div>
               {totalDiscount > 0 && (
-                <div className="flex justify-between text-xs font-bold uppercase text-red-500">
+                <div className="flex justify-between text-xs text-[#EF4444]">
                   <span>Diskon</span>
-                  <span className="font-mono">-{formatRupiah(totalDiscount)}</span>
+                  <span className="font-semibold tabular-nums">-{formatRupiah(totalDiscount)}</span>
                 </div>
               )}
-              <div className="border-t border-dashed border-black/25 my-1.5" />
-              <div className="flex justify-between font-black text-sm uppercase text-black">
-                <span>Total Akhir</span>
-                <span className="text-emerald-600 font-mono text-base">{formatRupiah(total)}</span>
+              <div className="border-t border-slate-200/80 my-1.5" />
+              <div className="flex justify-between items-center font-bold text-sm text-[#151D3B]">
+                <span>Total Bayar</span>
+                <span className="text-lg font-extrabold text-[#5B5CE6] tabular-nums">
+                  {formatRupiah(total)}
+                </span>
               </div>
             </div>
 
-            {/* Input Paid Amount */}
+            {/* Paid Amount Input */}
             <div className="space-y-2">
-              <label className="text-xs font-black uppercase text-black">Uang Diterima</label>
+              <label className="text-xs font-semibold text-slate-600 block">Uang Diterima</label>
               <input
                 type="number"
                 min="0"
                 value={paidAmount}
                 onChange={(e) => setPaidAmount(e.target.value)}
                 placeholder="0"
-                className="w-full p-2.5 border-2 border-black bg-white text-black font-black font-mono focus:outline-none focus:bg-zinc-50 rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]"
+                className="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-[#F8F9FE] text-[#151D3B] font-bold text-base tabular-nums focus:border-[#5B5CE6] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#5B5CE6]/10"
                 autoFocus
               />
+              {/* Quick Cash Chips */}
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {quickCashAmounts.map((amt) => (
+                  <button
+                    key={amt}
+                    type="button"
+                    onClick={() => setPaidAmount(String(amt))}
+                    className="px-3 py-1.5 rounded-full bg-[#F5F7FF] hover:bg-[#EEF0FF] text-[#5B5CE6] text-xs font-semibold tabular-nums transition-colors cursor-pointer"
+                  >
+                    {formatRupiah(amt)}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            {/* Change Result */}
+            {/* Change Box */}
             {paid > 0 && (
-              <div className="border-2 border-black bg-white p-3 rounded-none flex justify-between items-center">
-                <span className="text-xs font-black uppercase text-zinc-600">Kembalian</span>
-                <span className={cn(
-                  "font-black text-sm font-mono",
-                  change >= 0 ? "text-emerald-600" : "text-red-500"
-                )}>
+              <div className="rounded-2xl bg-[#F8F9FE] border border-slate-200/70 px-4 py-3 flex justify-between items-center">
+                <span className="text-xs font-semibold text-slate-500">
+                  {change >= 0 ? "Kembalian" : "Kurang"}
+                </span>
+                <span
+                  className={cn(
+                    "font-extrabold text-sm tabular-nums",
+                    change >= 0 ? "text-[#16A34A]" : "text-[#EF4444]"
+                  )}
+                >
                   {formatRupiah(Math.abs(change))}
-                  {change < 0 && " (UANG KURANG)"}
                 </span>
               </div>
             )}
 
-            <div className="border-t border-dashed border-black/20 my-2" />
-
-            {/* Customer Name */}
-            <div className="space-y-2">
-              <label className="text-xs font-black uppercase text-black">Nama Pelanggan (Opsional)</label>
+            {/* Optional Customer Name */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-600 block">
+                Nama Pelanggan (Opsional)
+              </label>
               <input
                 value={customerName}
                 onChange={(e) => setCustomerName(e.target.value)}
                 placeholder="Masukkan nama pelanggan..."
-                className="w-full p-2 border-2 border-black bg-white text-black font-bold focus:outline-none focus:bg-zinc-50 rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-xs"
+                className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-[#F8F9FE] text-xs font-medium text-[#151D3B] focus:border-[#5B5CE6] focus:bg-white focus:outline-none"
               />
             </div>
 
-            {/* Catat Bon/Utang Checkbox */}
             {customerName && change < 0 && (
-              <label className="flex items-center gap-2 text-xs font-black uppercase text-black cursor-pointer select-none mt-2">
+              <label className="flex items-center gap-2.5 text-xs font-semibold text-[#151D3B] cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={createDebt}
                   onChange={(e) => setCreateDebt(e.target.checked)}
-                  className="w-4 h-4 border-2 border-black accent-black rounded-none cursor-pointer"
+                  className="h-4 w-4 rounded accent-[#5B5CE6] cursor-pointer"
                 />
-                Catat sebagai utang (Bon)
+                Catat sisa sebagai utang (Bon)
               </label>
             )}
           </div>
-          
-          <DialogFooter className="gap-2.5 pt-4">
-            <button 
+
+          <DialogFooter className="gap-2.5 pt-3">
+            <button
               onClick={() => setIsPaymentOpen(false)}
-              className="flex-1 py-2 border-2 border-black bg-white text-black font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-zinc-100 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+              className="flex-1 py-3 rounded-2xl border border-slate-200 bg-white text-slate-600 font-semibold text-xs hover:bg-slate-50 transition-colors cursor-pointer"
             >
               Batal
             </button>
-            <button 
-              onClick={handlePayment} 
-              disabled={isSubmitting || paid < total} 
-              className="flex-1 py-2 border-2 border-black bg-[#1E3FCF] text-white font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-blue-700 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
+            <button
+              onClick={handlePayment}
+              disabled={isSubmitting || (!createDebt && paid < total)}
+              className="flex-1 py-3 rounded-2xl bg-[#111827] hover:bg-[#1E293B] text-white font-semibold text-xs shadow-md transition-all disabled:opacity-45 disabled:pointer-events-none cursor-pointer"
             >
-              {isSubmitting ? "Memproses..." : `Proses Bayar`}
+              {isSubmitting ? "Memproses..." : "Selesaikan Pembayaran"}
             </button>
           </DialogFooter>
         </DialogContent>
@@ -1029,93 +1039,91 @@ export default function KasirPage() {
 
       {/* Receipt Dialog */}
       <Dialog open={isReceiptOpen} onOpenChange={setIsReceiptOpen}>
-        <DialogContent className="sm:max-w-sm border-[3px] border-black bg-white shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] rounded-none text-black">
+        <DialogContent className="sm:max-w-sm rounded-3xl border border-slate-200/80 bg-white shadow-2xl text-[#151D3B]">
           <DialogHeader>
-            <DialogTitle className="text-center font-black text-base uppercase tracking-widest text-black border-b-[3px] border-black pb-3">STRUK PEMBAYARAN</DialogTitle>
+            <DialogTitle className="text-center font-bold text-base text-[#151D3B]">
+              Struk Pembayaran
+            </DialogTitle>
           </DialogHeader>
-          
+
           {transaction && (
             <div
               id="thermal-receipt"
               className={cn(
-                "space-y-4 text-xs font-mono printable-receipt",
-                settings.printerPaperWidth === 80 && "paper-80mm"
+                "space-y-3.5 text-xs font-mono printable-receipt",
+                printerSettings.printerPaperWidth === 80 && "paper-80mm"
               )}
             >
-              <div className="text-center space-y-1">
-                <p className="font-black text-sm uppercase">{settings.storeName || "KasirQu"}</p>
-                {settings.storeAddress && (
-                  <p className="text-zinc-600 text-[10px]">{settings.storeAddress}</p>
+              <div className="text-center space-y-1 pb-2 border-b border-dashed border-slate-200">
+                <p className="font-bold text-sm uppercase">{printerSettings.storeName || storeName}</p>
+                {printerSettings.storeAddress && (
+                  <p className="text-slate-500 text-[10px]">{printerSettings.storeAddress}</p>
                 )}
-                {settings.storePhone && (
-                  <p className="text-zinc-600 text-[10px]">Telp: {settings.storePhone}</p>
+                {printerSettings.storePhone && (
+                  <p className="text-slate-500 text-[10px]">{printerSettings.storePhone}</p>
                 )}
-                <p className="text-zinc-600">{transaction.invoiceNumber}</p>
-                <p className="text-zinc-500 text-[10px]">{new Date(transaction.createdAt).toLocaleString("id-ID")}</p>
+                <p className="text-slate-500">{transaction.invoiceNumber}</p>
+                <p className="text-slate-400 text-[10px]">
+                  {new Date(transaction.createdAt).toLocaleString("id-ID")}
+                </p>
               </div>
 
-              <div className="border-t border-dashed border-black/30 my-2" />
-
-              <div className="space-y-1.5 max-h-[150px] overflow-y-auto pr-1 receipt-items-scroll">
-                {(receiptItems.length > 0 ? receiptItems : cart).length > 0 ? (
-                  (receiptItems.length > 0 ? receiptItems : cart).map((item, i) => (
-                    <div key={i} className="flex justify-between items-start gap-2">
-                      <span className="flex-1 text-black font-bold uppercase text-[11px]">{item.name} x{item.quantity}</span>
-                      <span className="font-black font-mono">{formatRupiah(item.sellPrice * item.quantity)}</span>
-                    </div>
-                  ))
-                ) : (
-                  <p className="text-zinc-400 text-center py-2">Item terlampir</p>
-                )}
+              <div className="space-y-1.5 max-h-[160px] overflow-y-auto pr-1 receipt-items-scroll">
+                {(receiptItems.length > 0 ? receiptItems : cart).map((item, i) => (
+                  <div key={i} className="flex justify-between items-start gap-2">
+                    <span className="flex-1 text-[#151D3B] font-semibold text-[11px]">
+                      {item.name} ×{item.quantity}
+                    </span>
+                    <span className="font-bold tabular-nums">
+                      {formatRupiah(item.sellPrice * item.quantity)}
+                    </span>
+                  </div>
+                ))}
               </div>
 
-              <div className="border-t border-dashed border-black/30 my-2" />
-
-              <div className="space-y-1.5 font-bold">
-                <div className="flex justify-between">
+              <div className="border-t border-dashed border-slate-200 pt-2.5 space-y-1.5">
+                <div className="flex justify-between text-slate-600">
                   <span>Subtotal</span>
-                  <span className="font-mono">{formatRupiah(transaction.subtotal)}</span>
+                  <span>{formatRupiah(transaction.subtotal)}</span>
                 </div>
                 {transaction.discount > 0 && (
-                  <div className="flex justify-between text-red-500">
+                  <div className="flex justify-between text-[#EF4444]">
                     <span>Diskon</span>
-                    <span className="font-mono">-{formatRupiah(transaction.discount)}</span>
+                    <span>-{formatRupiah(transaction.discount)}</span>
                   </div>
                 )}
-                <div className="border-t border-black/10 my-1" />
-                <div className="flex justify-between font-black text-sm text-black">
-                  <span>Total Akhir</span>
-                  <span className="font-mono">{formatRupiah(transaction.total)}</span>
+                <div className="flex justify-between font-bold text-sm text-[#151D3B] pt-1">
+                  <span>Total</span>
+                  <span>{formatRupiah(transaction.total)}</span>
                 </div>
-                <div className="flex justify-between">
+                <div className="flex justify-between text-slate-600">
                   <span>Tunai</span>
-                  <span className="font-mono">{formatRupiah(transaction.paidAmount)}</span>
+                  <span>{formatRupiah(transaction.paidAmount)}</span>
                 </div>
-                <div className="flex justify-between text-emerald-600">
+                <div className="flex justify-between text-[#16A34A] font-bold">
                   <span>Kembalian</span>
-                  <span className="font-mono">{formatRupiah(transaction.changeAmount)}</span>
+                  <span>{formatRupiah(transaction.changeAmount)}</span>
                 </div>
               </div>
 
-              <div className="text-center border-t-2 border-dashed border-black/30 pt-3 text-[10px] font-black uppercase text-zinc-500 tracking-wider">
-                <p>{settings.receiptFooter || "Terima kasih telah berbelanja"}</p>
-                <p>KasirQu Local POS</p>
+              <div className="text-center border-t border-dashed border-slate-200 pt-3 text-[10px] text-slate-400">
+                <p>{printerSettings.receiptFooter || "Terima kasih telah berbelanja"}</p>
+                <p>KasirQu Smart POS</p>
               </div>
             </div>
           )}
-          
-          <DialogFooter className="gap-2.5 pt-3">
-            <button 
-              onClick={() => void handlePrint()} 
-              disabled={isPrinting}
-              className="flex-1 py-2 border-2 border-black bg-white text-black font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-zinc-100 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+
+          <DialogFooter className="gap-2.5 pt-2">
+            <button
+              onClick={() => void handlePrint()}
+              className="flex-1 py-2.5 rounded-2xl border border-slate-200 bg-white text-[#151D3B] font-semibold text-xs hover:bg-slate-50 flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <Printer className="h-4.5 w-4.5" />
-              {isPrinting ? "Mencetak..." : "Cetak"}
+              <Printer className="h-4 w-4" />
+              Cetak
             </button>
-            <button 
-              onClick={() => setIsReceiptOpen(false)} 
-              className="flex-1 py-2 border-2 border-black bg-[#22C55E] text-white font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-green-600 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+            <button
+              onClick={() => setIsReceiptOpen(false)}
+              className="flex-1 py-2.5 rounded-2xl bg-[#5B5CE6] hover:bg-[#4C4DD4] text-white font-semibold text-xs cursor-pointer"
             >
               Selesai
             </button>
@@ -1126,17 +1134,15 @@ export default function KasirPage() {
       <WebcamScannerModal
         open={isWebcamOpen}
         onOpenChange={setIsWebcamOpen}
-        onScan={(code) => {
-          void handleBarcodeScanned(code, "webcam");
-        }}
+        onScan={(code) => void handleBarcodeScanned(code, "webcam")}
         mode="continuous"
-        title="Scan Barcode Kasir (Webcam)"
+        title="Scan Barcode (Webcam)"
         lastScannedLabel={lastScannedLabel}
       />
 
       <MobileScannerModal
-        open={isMobileModalOpen}
-        onOpenChange={setIsMobileModalOpen}
+        open={isMobileScannerOpen}
+        onOpenChange={setIsMobileScannerOpen}
       />
     </div>
   );

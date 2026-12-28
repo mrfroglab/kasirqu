@@ -2,11 +2,24 @@
 
 import { useState, useEffect } from "react";
 import { formatRupiah, formatDateTime, cn } from "@/lib/utils";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { Receipt, TrendingUp, BarChart3, FileDown, Eye, RefreshCw } from "lucide-react";
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
 } from "recharts";
 
 interface Transaction {
@@ -51,40 +64,21 @@ interface SummaryData {
   range: string;
 }
 
-interface Debt {
-  id: string;
-  customerName: string;
-  amount: number;
-  paidAmount: number;
-  status: string;
-  note: string | null;
-  createdAt: string;
-  transaction?: { invoiceNumber: string };
-}
-
 export default function LaporanPage() {
   const [range, setRange] = useState("daily");
   const [summary, setSummary] = useState<SummaryData | null>(null);
-  const [debts, setDebts] = useState<Debt[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
   const [voidReason, setVoidReason] = useState("");
   const [isVoidOpen, setIsVoidOpen] = useState(false);
   const [isVoiding, setIsVoiding] = useState(false);
-  const [isPaymentOpen, setIsPaymentOpen] = useState(false);
-  const [paymentAmount, setPaymentAmount] = useState("");
-  const [payingDebtId, setPayingDebtId] = useState<string | null>(null);
-  const [isPaying, setIsPaying] = useState(false);
 
   useEffect(() => {
     setLoading(true);
-    Promise.all([
-      fetch(`/api/reports/summary?range=${range}`).then((r) => r.json()),
-      fetch("/api/debts").then((r) => r.json()),
-    ])
-      .then(([summaryData, debtData]) => {
+    fetch(`/api/reports/summary?range=${range}`)
+      .then((r) => r.json())
+      .then((summaryData) => {
         setSummary(summaryData);
-        setDebts(debtData.debts || []);
       })
       .finally(() => setLoading(false));
   }, [range]);
@@ -103,8 +97,7 @@ export default function LaporanPage() {
       setIsVoidOpen(false);
       setVoidReason("");
       setSelectedTx(null);
-      
-      // Refresh summary
+
       const txRes = await fetch(`/api/reports/summary?range=${range}`);
       setSummary(await txRes.json());
     } catch (err: any) {
@@ -114,369 +107,374 @@ export default function LaporanPage() {
     }
   };
 
-  const handlePayDebt = async () => {
-    if (!payingDebtId || !paymentAmount) return;
-    setIsPaying(true);
-    try {
-      const res = await fetch(`/api/debts/${payingDebtId}/pay`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount: parseFloat(paymentAmount) }),
-      });
-      if (!res.ok) throw new Error((await res.json()).error || "Gagal bayar");
-      toast.success("Pembayaran utang berhasil dicatat");
-      setIsPaymentOpen(false);
-      setPaymentAmount("");
-      setPayingDebtId(null);
-      
-      // Refresh debts
-      const debtRes = await fetch("/api/debts");
-      setDebts((await debtRes.json()).debts || []);
-    } catch (err: any) {
-      toast.error(err.message || "Gagal mencatat pembayaran");
-    } finally {
-      setIsPaying(false);
-    }
-  };
+  const profitMarginPct =
+    summary && summary.revenue > 0
+      ? Math.min(100, Math.max(0, Math.round((summary.totalProfit / summary.revenue) * 100)))
+      : 0;
+  const ringR = 32;
+  const ringC = 2 * Math.PI * ringR;
+  const ringOffset = ringC - (profitMarginPct / 100) * ringC;
 
   const statCards = [
     {
-      title: range === "daily" ? "Omzet Hari Ini" : range === "weekly" ? "Omzet Minggu Ini" : "Omzet Bulan Ini",
+      title:
+        range === "daily"
+          ? "Omzet Hari Ini"
+          : range === "weekly"
+            ? "Omzet Minggu Ini"
+            : "Omzet Bulan Ini",
       value: formatRupiah(summary?.revenue || 0),
       icon: TrendingUp,
-      color: "bg-[#22C55E] text-white",
+      bg: "bg-[#EEF0FF]",
+      color: "text-[#5B5CE6]",
     },
     {
-      title: range === "daily" ? "Transaksi Hari Ini" : range === "weekly" ? "Transaksi Minggu Ini" : "Transaksi Bulan Ini",
-      value: (summary?.transactionCount || 0).toString(),
+      title:
+        range === "daily"
+          ? "Transaksi Hari Ini"
+          : range === "weekly"
+            ? "Transaksi Minggu Ini"
+            : "Transaksi Bulan Ini",
+      value: `${summary?.transactionCount || 0} transaksi`,
       icon: Receipt,
-      color: "bg-[#1E3FCF] text-white",
+      bg: "bg-[#E8F8F0]",
+      color: "text-[#16A34A]",
     },
     {
       title: "Keuntungan Kotor",
       value: formatRupiah(summary?.totalProfit || 0),
       icon: BarChart3,
-      color: "bg-[#FFD400] text-black",
+      bg: "bg-[#FEF5E7]",
+      color: "text-[#D97706]",
     },
   ];
 
   if (loading && !summary) {
     return (
       <div className="flex items-center justify-center h-96">
-        <div className="border-[3px] border-black bg-[#FFD400] text-black font-black uppercase px-6 py-3.5 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] text-sm tracking-widest">
-          Memuat Data Laporan...
+        <div className="rounded-full bg-white px-6 py-3 text-sm font-semibold text-[#5B5CE6] shadow-md border border-slate-200/70">
+          Memuat data laporan...
         </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 text-black font-sans">
-      
-      {/* Header and Actions */}
+    <div className="space-y-6">
+      {/* Header & Exports */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black uppercase tracking-widest">Laporan</h1>
-          <p className="text-xs font-bold text-zinc-500 uppercase tracking-wide mt-1">Analisis performa penjualan toko</p>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#151D3B]">
+            Analitik & Laporan
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Pantau performa penjualan, margin keuntungan, dan riwayat transaksi
+          </p>
         </div>
-        <div className="flex flex-wrap gap-2.5">
-          <button 
+
+        <div className="flex flex-wrap gap-2">
+          <button
             onClick={() => window.open("/api/reports/export?type=transactions", "_blank")}
-            className="flex items-center gap-2 px-3 py-2 border-2 border-black bg-white text-black font-black uppercase text-[10px] tracking-wider rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-zinc-100 active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-white border border-slate-200/80 text-xs font-semibold text-[#151D3B] hover:bg-[#F5F7FF] shadow-2xs transition-colors cursor-pointer"
           >
-            <FileDown className="h-4 w-4 stroke-[2.5px]" />
+            <FileDown className="h-4 w-4 text-[#5B5CE6]" />
             Export Transaksi
           </button>
-          <button 
+          <button
             onClick={() => window.open("/api/reports/export?type=debts", "_blank")}
-            className="flex items-center gap-2 px-3 py-2 border-2 border-black bg-white text-black font-black uppercase text-[10px] tracking-wider rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-zinc-100 active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-white border border-slate-200/80 text-xs font-semibold text-[#151D3B] hover:bg-[#F5F7FF] shadow-2xs transition-colors cursor-pointer"
           >
-            <FileDown className="h-4 w-4 stroke-[2.5px]" />
+            <FileDown className="h-4 w-4 text-[#5B5CE6]" />
             Export Utang
           </button>
         </div>
       </div>
 
-      {/* Summary Stat Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {statCards.map((card) => (
-          <div 
-            key={card.title}
-            className="border-[3px] border-black bg-white p-4 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] rounded-none flex items-center justify-between select-none"
+      {/* Pill Tab Filter (Reference Image 1 Analytics: Overview / Productivity / Goals) */}
+      <div className="inline-flex items-center gap-1.5 rounded-full bg-white p-1.5 border border-slate-200/70 shadow-2xs">
+        {[
+          { id: "daily", label: "Harian" },
+          { id: "weekly", label: "Mingguan" },
+          { id: "monthly", label: "Bulanan" },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            onClick={() => setRange(tab.id)}
+            className={cn(
+              "px-5 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer",
+              range === tab.id
+                ? "bg-[#5B5CE6] text-white shadow-[0_4px_14px_-3px_rgba(91,92,230,0.5)]"
+                : "text-slate-500 hover:text-[#151D3B]"
+            )}
           >
-            <div>
-              <p className="text-[10px] font-black uppercase text-zinc-500 tracking-wider">{card.title}</p>
-              <p className="text-xl font-black mt-1 font-mono">{card.value}</p>
-            </div>
-            <div className={cn("p-2.5 border-2 border-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] rounded-none", card.color)}>
-              <card.icon className="h-5 w-5 stroke-[2.5px]" />
-            </div>
-          </div>
+            {tab.label}
+          </button>
         ))}
       </div>
 
-      {/* Tab Filter Range */}
-      <div className="flex border-2 border-black bg-white rounded-none p-1 shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] max-w-sm select-none">
-        <button
-          onClick={() => setRange("daily")}
-          className={cn(
-            "flex-1 text-center py-2 px-3 text-[10px] font-black uppercase tracking-wider rounded-none transition-all cursor-pointer",
-            range === "daily" ? "bg-[#FFD400] text-black border-2 border-black shadow-[1.5px_1.5px_0px_0px_rgba(0,0,0,1)]" : "text-zinc-500 hover:text-black"
-          )}
-        >
-          Harian
-        </button>
-        <button
-          onClick={() => setRange("weekly")}
-          className={cn(
-            "flex-1 text-center py-2 px-3 text-[10px] font-black uppercase tracking-wider rounded-none transition-all cursor-pointer",
-            range === "weekly" ? "bg-[#FFD400] text-black border-2 border-black shadow-[1.5px_1.5px_0px_0px_rgba(0,0,0,1)]" : "text-zinc-500 hover:text-black"
-          )}
-        >
-          Mingguan
-        </button>
-        <button
-          onClick={() => setRange("monthly")}
-          className={cn(
-            "flex-1 text-center py-2 px-3 text-[10px] font-black uppercase tracking-wider rounded-none transition-all cursor-pointer",
-            range === "monthly" ? "bg-[#FFD400] text-black border-2 border-black shadow-[1.5px_1.5px_0px_0px_rgba(0,0,0,1)]" : "text-zinc-500 hover:text-black"
-          )}
-        >
-          Bulanan
-        </button>
+      {/* KPI Row + Margin Score Card (Image 1 Analytics) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {statCards.map((card) => (
+          <div
+            key={card.title}
+            className="rounded-3xl bg-white p-5 border border-slate-200/70 shadow-[0_4px_20px_-4px_rgba(91,92,230,0.06)] flex items-center gap-4"
+          >
+            <div
+              className={cn(
+                "flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl",
+                card.bg,
+                card.color
+              )}
+            >
+              <card.icon className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-slate-500 truncate">{card.title}</p>
+              <p className="text-lg font-extrabold text-[#151D3B] mt-0.5 tabular-nums truncate">
+                {card.value}
+              </p>
+            </div>
+          </div>
+        ))}
+
+        {/* Profit Margin Ring Card (Image 1: Productivity Score Ring) */}
+        <div className="rounded-3xl bg-white p-5 border border-slate-200/70 shadow-[0_4px_20px_-4px_rgba(91,92,230,0.06)] flex items-center gap-4">
+          <div className="relative h-16 w-16 shrink-0 flex items-center justify-center">
+            <svg className="h-16 w-16 -rotate-90" viewBox="0 0 80 80">
+              <circle cx="40" cy="40" r={ringR} fill="none" stroke="#EEF0FF" strokeWidth="7" />
+              <circle
+                cx="40"
+                cy="40"
+                r={ringR}
+                fill="none"
+                stroke="#5B5CE6"
+                strokeWidth="7"
+                strokeLinecap="round"
+                strokeDasharray={ringC}
+                strokeDashoffset={ringOffset}
+              />
+            </svg>
+            <span className="absolute text-xs font-extrabold text-[#151D3B]">
+              {profitMarginPct}%
+            </span>
+          </div>
+          <div>
+            <p className="text-xs font-medium text-slate-500">Margin Profit</p>
+            <p className="text-sm font-bold text-[#16A34A] mt-0.5">
+              {profitMarginPct > 0 ? "Sehat & Stabil" : "Belum ada data"}
+            </p>
+          </div>
+        </div>
       </div>
 
-      {/* Analytics Breakdown Grid */}
-      <div className="space-y-6">
-        
-        {/* Sales Chart */}
-        <div className="border-[3px] border-black bg-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] rounded-none">
-          <div className="border-b-[3px] border-black p-4 bg-zinc-50 font-black text-xs uppercase tracking-wider text-black">
-            GRAFIK PENJUALAN
+      {/* Smooth Indigo Area Chart + Top Products */}
+      <div className="grid gap-6 lg:grid-cols-12">
+        {/* Smooth Area Chart (Image 1: Task Completion purple gradient area chart) */}
+        <div className="lg:col-span-7 rounded-[28px] bg-white border border-slate-200/70 shadow-[0_6px_24px_-6px_rgba(91,92,230,0.08)] overflow-hidden">
+          <div className="px-6 py-4.5 border-b border-slate-100 flex items-center justify-between">
+            <h2 className="font-bold text-sm text-[#151D3B]">Tren Penjualan</h2>
+            <span className="text-xs font-medium text-slate-400 capitalize">{range}</span>
           </div>
           <div className="p-6">
             {!summary?.dailyBreakdown || summary.dailyBreakdown.length === 0 ? (
-              <div className="text-center py-12 text-zinc-400 border-2 border-dashed border-zinc-200">
-                <BarChart3 className="h-10 w-10 mx-auto mb-2 text-zinc-300 stroke-[2px]" />
-                <p className="text-xs font-black uppercase tracking-wider text-zinc-500">Belum ada data penjualan</p>
+              <div className="text-center py-14 rounded-2xl bg-[#F8F9FE] border border-dashed border-slate-200">
+                <BarChart3 className="h-10 w-10 mx-auto mb-2 text-slate-300" />
+                <p className="text-sm font-semibold text-slate-500">Belum ada data penjualan</p>
               </div>
             ) : (
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={summary.dailyBreakdown}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#ccc" />
+                  <AreaChart data={summary.dailyBreakdown}>
+                    <defs>
+                      <linearGradient id="kasirquArea" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#5B5CE6" stopOpacity={0.28} />
+                        <stop offset="95%" stopColor="#5B5CE6" stopOpacity={0.0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
                     <XAxis
                       dataKey="date"
-                      tick={{ fontSize: 10, fontWeight: "bold" }}
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fontSize: 11, fill: "#94A3B8" }}
                       tickFormatter={(v) => {
                         const d = new Date(v + "T00:00:00");
                         return d.toLocaleDateString("id-ID", { day: "numeric", month: "short" });
                       }}
                     />
-                    <YAxis tick={{ fontSize: 10, fontWeight: "bold" }} tickFormatter={(v: number) => `${(v / 1000).toFixed(0)}k`} />
-                    <Tooltip contentStyle={{ border: "2px solid black", fontWeight: "bold" }} />
-                    <Bar dataKey="total" fill="#22C55E" stroke="#000" strokeWidth={2} radius={0} />
-                  </BarChart>
+                    <YAxis
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fontSize: 11, fill: "#94A3B8" }}
+                      tickFormatter={(v: number) => `${(v / 1000).toFixed(0)}k`}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        borderRadius: "16px",
+                        border: "1px solid #E2E8F0",
+                        boxShadow: "0 10px 25px -5px rgba(21,29,59,0.12)",
+                        fontSize: "12px",
+                        fontWeight: 600,
+                      }}
+                      formatter={(val: any) => [formatRupiah(Number(val)), "Omzet"]}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="total"
+                      stroke="#5B5CE6"
+                      strokeWidth={3}
+                      fill="url(#kasirquArea)"
+                      dot={{ r: 4, fill: "#FFFFFF", stroke: "#5B5CE6", strokeWidth: 2.5 }}
+                      activeDot={{ r: 6, fill: "#5B5CE6", stroke: "#FFFFFF", strokeWidth: 2 }}
+                    />
+                  </AreaChart>
                 </ResponsiveContainer>
               </div>
             )}
           </div>
         </div>
 
-        {/* Top Products and Recent Transactions Row */}
-        <div className="grid gap-6 md:grid-cols-2">
-          
-          {/* Top Products */}
-          <div className="border-[3px] border-black bg-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] rounded-none flex flex-col">
-            <div className="border-b-[3px] border-black p-4 bg-zinc-50 font-black text-xs uppercase tracking-wider text-black">
-              PRODUK TERLARIS
-            </div>
-            <div className="p-0 overflow-x-auto flex-1 max-h-[300px]">
-              {!summary?.topProducts || summary.topProducts.length === 0 ? (
-                <div className="text-center py-12 text-zinc-400 p-6">
-                  <p className="text-xs font-black uppercase text-zinc-500">Belum ada data penjualan produk</p>
-                </div>
-              ) : (
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b-2 border-black bg-zinc-100">
-                      <th className="p-3 text-xs font-black uppercase text-black border-r border-black/10">Produk</th>
-                      <th className="p-3 text-xs font-black uppercase text-black border-r border-black/10 text-right">Terjual</th>
-                      <th className="p-3 text-xs font-black uppercase text-black border-r border-black/10 text-right">Omzet</th>
-                      <th className="p-3 text-xs font-black uppercase text-black text-right">Profit</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {summary.topProducts.map((p, i) => (
-                      <tr key={i} className="border-b border-black/10 hover:bg-zinc-50">
-                        <td className="p-2.5 text-xs font-bold uppercase text-black border-r border-black/10">{p.name}</td>
-                        <td className="p-2.5 text-xs font-mono font-black text-right text-black border-r border-black/10">{p.quantity}</td>
-                        <td className="p-2.5 text-xs font-mono font-bold text-right text-zinc-700 border-r border-black/10">{formatRupiah(p.revenue)}</td>
-                        <td className="p-2.5 text-xs font-mono font-black text-right text-[#22C55E]">{formatRupiah(p.profit)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </div>
+        {/* Top Products Card */}
+        <div className="lg:col-span-5 rounded-[28px] bg-white border border-slate-200/70 shadow-[0_6px_24px_-6px_rgba(91,92,230,0.08)] flex flex-col overflow-hidden">
+          <div className="px-6 py-4.5 border-b border-slate-100">
+            <h2 className="font-bold text-sm text-[#151D3B]">Produk Terlaris</h2>
           </div>
-
-          {/* Recent Transactons List */}
-          <div className="border-[3px] border-black bg-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] rounded-none flex flex-col">
-            <div className="border-b-[3px] border-black p-4 bg-zinc-50 font-black text-xs uppercase tracking-wider text-black">
-              TRANSAKSI TERBARU
-            </div>
-            <div className="p-4 flex-1 overflow-y-auto max-h-[300px] space-y-2.5">
-              {!summary?.recentTransactions || summary.recentTransactions.length === 0 ? (
-                <div className="text-center py-12 text-zinc-400">
-                  <p className="text-xs font-black uppercase text-zinc-500">Belum ada transaksi</p>
-                </div>
-              ) : (
-                summary.recentTransactions.map((tx) => (
-                  <div 
-                    key={tx.id} 
-                    className="flex items-center justify-between p-3 border-2 border-black bg-zinc-50 shadow-[1.5px_1.5px_0px_0px_rgba(0,0,0,1)] rounded-none text-xs"
+          <div className="p-5 flex-1 overflow-y-auto max-h-[320px]">
+            {!summary?.topProducts || summary.topProducts.length === 0 ? (
+              <div className="text-center py-14 rounded-2xl bg-[#F8F9FE] border border-dashed border-slate-200">
+                <p className="text-sm font-semibold text-slate-500">Belum ada data produk</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {summary.topProducts.map((p, i) => (
+                  <div
+                    key={i}
+                    className="flex items-center justify-between p-3.5 rounded-2xl bg-[#F8F9FE]"
                   >
-                    <div>
-                      <p className="font-black text-black uppercase">{tx.invoiceNumber}</p>
-                      <p className="text-[10px] text-zinc-500 font-bold mt-0.5">{formatDateTime(tx.createdAt)}</p>
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#EEF0FF] text-[#5B5CE6] font-bold text-xs">
+                        #{i + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="font-semibold text-sm text-[#151D3B] truncate">{p.name}</p>
+                        <p className="text-xs text-slate-400">
+                          Terjual {p.quantity} · Omzet {formatRupiah(p.revenue)}
+                        </p>
+                      </div>
                     </div>
-                    <span className="font-black font-mono text-[#1E3FCF]">{formatRupiah(tx.total)}</span>
+                    <span className="text-xs font-bold text-[#16A34A] tabular-nums shrink-0">
+                      +{formatRupiah(p.profit)}
+                    </span>
                   </div>
-                ))
-              )}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
-
         </div>
-
       </div>
 
-      {/* Transactions & Debts Full Histories */}
-      <div className="border-[3px] border-black bg-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] rounded-none">
-        
-        {/* Table header */}
-        <div className="p-4 border-b-[3px] border-black bg-zinc-50 flex items-center justify-between">
-          <h2 className="font-black text-xs uppercase tracking-wider text-black">RIWAYAT TRANSAKSI KASIR</h2>
+      {/* Transaction History Table */}
+      <div className="rounded-[28px] bg-white border border-slate-200/70 shadow-[0_6px_24px_-6px_rgba(91,92,230,0.08)] overflow-hidden">
+        <div className="px-6 py-4.5 border-b border-slate-100">
+          <h2 className="font-bold text-sm text-[#151D3B]">Riwayat Transaksi Kasir</h2>
         </div>
 
-        {/* Table list */}
-        <div className="p-0 overflow-x-auto">
-          {loading ? (
-            <div className="p-6 space-y-4">
-              {[...Array(5)].map((_, i) => (
-                <div key={i} className="animate-pulse h-10 bg-zinc-200 rounded-none border border-black/10" />
-              ))}
+        <div className="overflow-x-auto">
+          {!summary?.recentTransactions || summary.recentTransactions.length === 0 ? (
+            <div className="text-center py-14 text-slate-400 text-sm">
+              Belum ada transaksi pada periode ini
             </div>
           ) : (
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b-[3px] border-black bg-zinc-100">
-                  <th className="p-3.5 text-xs font-black uppercase tracking-wider text-black border-r border-black/10">No. Invoice</th>
-                  <th className="p-3.5 text-xs font-black uppercase tracking-wider text-black border-r border-black/10">Daftar Barang</th>
-                  <th className="p-3.5 text-xs font-black uppercase tracking-wider text-black border-r border-black/10 text-right">Total Belanja</th>
-                  <th className="p-3.5 text-xs font-black uppercase tracking-wider text-black border-r border-black/10 text-center">Status</th>
-                  <th className="p-3.5 text-xs font-black uppercase tracking-wider text-black border-r border-black/10 text-right">Waktu Transaksi</th>
-                  <th className="p-3.5 text-xs font-black uppercase tracking-wider text-black text-right">Aksi</th>
+                <tr className="border-b border-slate-100 bg-[#F8F9FE]">
+                  <th className="py-3.5 px-6 text-xs font-semibold text-slate-500">Invoice</th>
+                  <th className="py-3.5 px-4 text-xs font-semibold text-slate-500">Item</th>
+                  <th className="py-3.5 px-4 text-xs font-semibold text-slate-500 text-right">Total</th>
+                  <th className="py-3.5 px-4 text-xs font-semibold text-slate-500 text-center">Status</th>
+                  <th className="py-3.5 px-4 text-xs font-semibold text-slate-500 text-right">Waktu</th>
+                  <th className="py-3.5 px-6 text-xs font-semibold text-slate-500 text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody>
-                {(summary?.recentTransactions || []).map((tx) => (
-                  <tr key={tx.id} className="border-b-2 border-black/10 hover:bg-zinc-50/50">
-                    <td className="p-3 text-xs font-mono font-black text-black border-r border-black/10">{tx.invoiceNumber}</td>
-                    <td className="p-3 text-xs font-bold text-zinc-600 border-r border-black/10">
-                      {tx.items?.slice(0, 3).map((i) => i.product?.name || "?").join(", ")}
-                      {tx.items?.length > 3 && ` (+${tx.items.length - 3} item)`}
+              <tbody className="divide-y divide-slate-100">
+                {summary.recentTransactions.map((tx) => (
+                  <tr key={tx.id} className="hover:bg-[#F8F9FE]/70 transition-colors">
+                    <td className="py-3.5 px-6 text-xs font-bold text-[#151D3B] tabular-nums">
+                      {tx.invoiceNumber}
                     </td>
-                    <td className="p-3 text-xs font-mono font-black text-right text-black border-r border-black/10">{formatRupiah(tx.total)}</td>
-                    <td className="p-3 text-center border-r border-black/10">
+                    <td className="py-3.5 px-4 text-xs text-slate-500">
+                      {tx.items?.slice(0, 2).map((i) => i.product?.name || "?").join(", ") || "—"}
+                      {tx.items?.length > 2 && ` +${tx.items.length - 2}`}
+                    </td>
+                    <td className="py-3.5 px-4 text-sm font-bold text-[#151D3B] text-right tabular-nums">
+                      {formatRupiah(tx.total)}
+                    </td>
+                    <td className="py-3.5 px-4 text-center">
                       {tx.status === "COMPLETED" ? (
-                        <span className="inline-flex items-center border border-black bg-[#22C55E] text-white px-2 py-0.5 font-black uppercase text-[9px] rounded-none shadow-[1px_1px_0px_0px_rgba(0,0,0,1)]">
+                        <span className="inline-flex rounded-full bg-[#E8F8F0] text-[#16A34A] px-2.5 py-1 font-semibold text-xs">
                           Selesai
                         </span>
                       ) : (
-                        <span className="inline-flex items-center border border-black bg-[#EF4444] text-white px-2 py-0.5 font-black uppercase text-[9px] rounded-none shadow-[1px_1px_0px_0px_rgba(0,0,0,1)]">
+                        <span className="inline-flex rounded-full bg-[#FDE8E8] text-[#EF4444] px-2.5 py-1 font-semibold text-xs">
                           Void
                         </span>
                       )}
                     </td>
-                    <td className="p-3 text-xs font-mono font-bold text-right text-zinc-500 border-r border-black/10">{formatDateTime(tx.createdAt)}</td>
-                    <td className="p-3 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        {/* Transaction Detail Trigger */}
+                    <td className="py-3.5 px-4 text-xs text-slate-400 text-right tabular-nums">
+                      {formatDateTime(tx.createdAt)}
+                    </td>
+                    <td className="py-3.5 px-6 text-right">
+                      <div className="flex items-center justify-end gap-1.5">
                         <Dialog>
                           <DialogTrigger asChild>
-                            <button 
+                            <button
                               onClick={() => setSelectedTx(tx)}
-                              className="p-1 border border-black bg-[#FFD400] text-black hover:bg-yellow-400 rounded-none shadow-[1px_1px_0px_0px_rgba(0,0,0,1)] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer flex items-center gap-1 text-[10px] font-black uppercase px-2 py-1"
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#F5F7FF] text-[#5B5CE6] hover:bg-[#EEF0FF] font-semibold text-xs cursor-pointer"
                             >
                               <Eye className="h-3.5 w-3.5" />
                               Detail
                             </button>
                           </DialogTrigger>
-                          <DialogContent className="border-[3px] border-black bg-white shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] rounded-none text-black max-w-md">
+                          <DialogContent className="rounded-3xl border border-slate-200/80 bg-white shadow-2xl text-[#151D3B] max-w-md">
                             <DialogHeader>
-                              <DialogTitle className="font-black text-base uppercase tracking-wider text-black border-b-[3px] border-black pb-3 text-center">
-                                DETAIL TRANSAKSI {tx.invoiceNumber}
+                              <DialogTitle className="font-bold text-base text-[#151D3B]">
+                                Detail {tx.invoiceNumber}
                               </DialogTitle>
                             </DialogHeader>
-                            <div className="space-y-3 pt-2 font-mono text-xs">
+                            <div className="space-y-2.5 pt-1 text-xs">
                               {tx.items?.map((item) => (
                                 <div key={item.id} className="flex justify-between">
-                                  <span className="font-bold text-black uppercase">{item.product?.name || "?"} x{item.quantity}</span>
-                                  <span className="font-black">{formatRupiah(item.subtotal)}</span>
+                                  <span className="font-medium text-[#151D3B]">
+                                    {item.product?.name || "?"} ×{item.quantity}
+                                  </span>
+                                  <span className="font-bold tabular-nums">
+                                    {formatRupiah(item.subtotal)}
+                                  </span>
                                 </div>
                               ))}
-                              
-                              <div className="border-t border-dashed border-black/30 my-2" />
-                              
-                              <div className="flex justify-between font-bold">
-                                <span>Subtotal</span>
-                                <span>{formatRupiah(tx.subtotal)}</span>
-                              </div>
-                              {tx.discount > 0 && (
-                                <div className="flex justify-between text-red-500 font-bold">
-                                  <span>Diskon</span>
-                                  <span>-{formatRupiah(tx.discount)}</span>
-                                </div>
-                              )}
-                              <div className="border-t border-black/10 my-1" />
-                              <div className="flex justify-between font-black text-sm text-black">
-                                <span>Total Akhir</span>
-                                <span>{formatRupiah(tx.total)}</span>
-                              </div>
-                              <div className="flex justify-between">
-                                <span>Tunai</span>
-                                <span>{formatRupiah(tx.paidAmount)}</span>
-                              </div>
-                              <div className="flex justify-between text-emerald-600 font-bold">
-                                <span>Kembalian</span>
-                                <span>{formatRupiah(tx.changeAmount)}</span>
+                              <div className="border-t border-slate-100 my-2" />
+                              <div className="flex justify-between font-bold text-sm text-[#151D3B]">
+                                <span>Total</span>
+                                <span className="text-[#5B5CE6] tabular-nums">
+                                  {formatRupiah(tx.total)}
+                                </span>
                               </div>
                               {tx.status === "VOID" && (
-                                <div className="border-2 border-black bg-red-100 p-2.5 text-xs text-red-700 font-bold uppercase mt-2">
+                                <div className="rounded-2xl bg-[#FDE8E8] p-3 text-xs text-[#EF4444] font-semibold">
                                   Alasan Void: {tx.voidReason}
                                 </div>
                               )}
                             </div>
-                            <DialogFooter className="pt-2">
-                              <DialogTrigger asChild>
-                                <button className="w-full py-2 border-2 border-black bg-white text-black font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-zinc-100 active:translate-y-[1px] active:shadow-none transition-all cursor-pointer">
-                                  Tutup
-                                </button>
-                              </DialogTrigger>
-                            </DialogFooter>
                           </DialogContent>
                         </Dialog>
 
-                        {/* Transaction Void Trigger */}
                         {tx.status === "COMPLETED" && (
                           <button
                             onClick={() => {
                               setSelectedTx(tx);
                               setIsVoidOpen(true);
                             }}
-                            className="p-1 border border-black bg-[#EF4444] text-white hover:bg-red-600 rounded-none shadow-[1px_1px_0px_0px_rgba(0,0,0,1)] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer flex items-center gap-1 text-[10px] font-black uppercase px-2 py-1"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#FDE8E8] text-[#EF4444] hover:bg-red-100 font-semibold text-xs cursor-pointer"
                           >
                             <RefreshCw className="h-3.5 w-3.5" />
                             Void
@@ -492,38 +490,39 @@ export default function LaporanPage() {
         </div>
       </div>
 
-      {/* Void Dialog Box */}
+      {/* Void Dialog */}
       <Dialog open={isVoidOpen} onOpenChange={setIsVoidOpen}>
-        <DialogContent className="border-[3px] border-black bg-white shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] rounded-none text-black max-w-md">
+        <DialogContent className="rounded-3xl border border-slate-200/80 bg-white shadow-2xl text-[#151D3B] max-w-md">
           <DialogHeader>
-            <DialogTitle className="font-black text-lg uppercase tracking-wider text-black">VOID TRANSAKSI</DialogTitle>
+            <DialogTitle className="font-bold text-lg text-[#151D3B]">Void Transaksi</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4 pt-2">
-            <p className="text-xs font-bold text-zinc-500 uppercase tracking-wide">
-              Yakin ingin mem-void transaksi <span className="font-black text-black">{selectedTx?.invoiceNumber}</span>? 
-              Stok produk terkait akan dikembalikan secara otomatis.
+          <div className="space-y-4 pt-1">
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Yakin ingin membatalkan transaksi{" "}
+              <span className="font-bold text-[#151D3B]">{selectedTx?.invoiceNumber}</span>? Stok
+              produk terkait akan dikembalikan otomatis.
             </p>
-            <div className="space-y-1">
-              <label className="text-xs font-black uppercase text-black block">Alasan Pembatalan (Void)</label>
-              <input 
-                value={voidReason} 
-                onChange={(e) => setVoidReason(e.target.value)} 
-                placeholder="Contoh: salah input item, pembatalan pelanggan..." 
-                className="w-full p-2.5 border-2 border-black bg-white text-black font-bold focus:outline-none focus:bg-zinc-50 rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-xs"
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-600 block">Alasan Pembatalan</label>
+              <input
+                value={voidReason}
+                onChange={(e) => setVoidReason(e.target.value)}
+                placeholder="Contoh: salah input item..."
+                className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-[#F8F9FE] text-xs font-medium text-[#151D3B] focus:border-[#5B5CE6] focus:bg-white focus:outline-none"
               />
             </div>
           </div>
-          <DialogFooter className="gap-2.5 pt-4">
-            <button 
+          <DialogFooter className="gap-2.5 pt-2">
+            <button
               onClick={() => setIsVoidOpen(false)}
-              className="flex-1 py-2.5 border-2 border-black bg-white text-black font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-zinc-100 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+              className="flex-1 py-2.5 rounded-2xl border border-slate-200 bg-white text-slate-600 font-semibold text-xs hover:bg-slate-50 cursor-pointer"
             >
               Batal
             </button>
-            <button 
-              onClick={handleVoid} 
-              disabled={isVoiding || !voidReason} 
-              className="flex-1 py-2.5 border-2 border-black bg-[#EF4444] text-white font-black uppercase text-xs rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-red-600 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
+            <button
+              onClick={handleVoid}
+              disabled={isVoiding || !voidReason}
+              className="flex-1 py-2.5 rounded-2xl bg-[#EF4444] hover:bg-red-600 text-white font-semibold text-xs disabled:opacity-50 cursor-pointer"
             >
               {isVoiding ? "Memproses..." : "Batalkan Transaksi"}
             </button>

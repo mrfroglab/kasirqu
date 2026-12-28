@@ -1,0 +1,41 @@
+# Local development Docker Compose setup (production uses the server stack compose file)
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: kasirqu-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-kasirqu}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kasirqu_local_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-kasirqu}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kasirqu} -d ${POSTGRES_DB:-kasirqu}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kasirqu-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-kasirqu}:${POSTGRES_PASSWORD:-kasirqu_local_dev}@db:5432/${POSTGRES_DB:-kasirqu}?schema=public
+      AUTH_SECRET: ${AUTH_SECRET:-change-me-in-production}
+      NEXTAUTH_SECRET: ${AUTH_SECRET:-change-me-in-production}
+      NEXTAUTH_URL: ${NEXTAUTH_URL:-http://localhost:3000}
+      AUTH_TRUST_HOST: "true"
+    volumes:
+      - uploads_data:/app/public/uploads
+
+volumes:
+  postgres_data:
+  uploads_data:
