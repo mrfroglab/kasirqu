@@ -12,15 +12,32 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const categoryId = searchParams.get("categoryId");
   const search = searchParams.get("search");
+  const barcode = searchParams.get("barcode")?.trim();
   const page = parseInt(searchParams.get("page") || "1");
   const limit = parseInt(searchParams.get("limit") || "20");
   const skip = (page - 1) * limit;
+
+  if (barcode) {
+    const product = await db.product.findUnique({
+      where: { barcode },
+      include: { category: true },
+    });
+
+    return NextResponse.json({
+      product,
+      products: product ? [product] : [],
+      total: product ? 1 : 0,
+      page: 1,
+      totalPages: 1,
+    });
+  }
 
   const where: Record<string, unknown> = {};
   if (categoryId) where.categoryId = categoryId;
   if (search) {
     where.OR = [
-      { name: { contains: search, mode: "insensitive" } },
+      { name: { contains: search } },
+      { barcode: { contains: search } },
     ];
   }
 
@@ -55,6 +72,7 @@ export async function POST(request: Request) {
 
     const {
       name,
+      barcode,
       categoryId,
       unit,
       buyPrice,
@@ -67,6 +85,7 @@ export async function POST(request: Request) {
     const product = await db.product.create({
       data: {
         name,
+        barcode: barcode?.trim() || null,
         categoryId,
         unit,
         baseUnit: unit,
@@ -84,6 +103,17 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof Error && error.name === "ZodError") {
       return NextResponse.json({ error: "Validation error", details: error }, { status: 400 });
+    }
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      (error as { code?: string }).code === "P2002"
+    ) {
+      return NextResponse.json(
+        { error: "Barcode sudah digunakan oleh produk lain" },
+        { status: 409 }
+      );
     }
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }

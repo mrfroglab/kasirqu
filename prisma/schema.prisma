@@ -6,7 +6,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
 }
 
 model User {
@@ -25,6 +25,7 @@ model Category {
 model Product {
   id               String            @id @default(cuid())
   name             String
+  barcode          String?           @unique
   categoryId       String
   category         Category          @relation(fields: [categoryId], references: [id])
   unit             String
@@ -97,6 +98,17 @@ model Debt {
 model Settings {
   id                       String  @id @default(cuid())
   storeName                String  @default("Sidomoro")
+  storeAddress             String?
+  storePhone               String?
+  receiptFooter            String  @default("Terima kasih telah berbelanja")
+  printerMode              String  @default("browser") // "browser" | "cups" | "network"
+  printerName              String?
+  printerIp                String?
+  printerPort              Int     @default(9100)
+  printerPaperWidth        Int     @default(58) // 58 or 80
+  autoPrintReceipt         Boolean @default(false)
+  autoCutPaper             Boolean @default(true)
+  openCashDrawer           Boolean @default(false)
   telegramBotToken         String?
   telegramChatId           String?
   lowStockThresholdDefault Decimal @default(5)

@@ -77,6 +77,7 @@ export async function POST(request: Request) {
     
     // Find column indexes
     const nameIdx = header.findIndex((h) => h.includes("nama") || h.includes("name"));
+    const barcodeIdx = header.findIndex((h) => h.includes("barcode") || h.includes("kode"));
     const catIdx = header.findIndex((h) => h.includes("kategori") || h.includes("category"));
     const unitIdx = header.findIndex((h) => h.includes("satuan") || h.includes("unit"));
     const buyPriceIdx = header.findIndex((h) => h.includes("beli") || h.includes("buy"));
@@ -159,11 +160,13 @@ export async function POST(request: Request) {
       const sellPrice = cleanNum(row[sellPriceIdx]);
       const stock = stockIdx !== -1 ? cleanNum(row[stockIdx]) : 0;
       const minStock = minStockIdx !== -1 ? cleanNum(row[minStockIdx]) : 5;
+      const barcode = barcodeIdx !== -1 ? row[barcodeIdx]?.trim() || null : null;
 
       try {
         await db.product.create({
           data: {
             name,
+            barcode,
             categoryId,
             unit,
             baseUnit: unit,

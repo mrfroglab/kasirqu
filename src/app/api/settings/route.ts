@@ -23,31 +23,35 @@ export async function PATCH(request: Request) {
     const body = await request.json();
     const validated = settingsSchema.parse(body);
 
+    const data = {
+      storeName: validated.storeName,
+      storeAddress: validated.storeAddress || null,
+      storePhone: validated.storePhone || null,
+      receiptFooter: validated.receiptFooter || "Terima kasih telah berbelanja",
+      printerMode: validated.printerMode ?? "browser",
+      printerName: validated.printerName || null,
+      printerIp: validated.printerIp || null,
+      printerPort: validated.printerPort ?? 9100,
+      printerPaperWidth: validated.printerPaperWidth ?? 58,
+      autoPrintReceipt: validated.autoPrintReceipt ?? false,
+      autoCutPaper: validated.autoCutPaper ?? true,
+      openCashDrawer: validated.openCashDrawer ?? false,
+      telegramBotToken: validated.telegramBotToken || null,
+      telegramChatId: validated.telegramChatId || null,
+      lowStockThresholdDefault: validated.lowStockThresholdDefault,
+      dailyReportTime: validated.dailyReportTime,
+    };
+
     const existing = await db.settings.findFirst();
 
-    let settings;
-    if (existing) {
-      settings = await db.settings.update({
-        where: { id: existing.id },
-        data: {
-          storeName: validated.storeName,
-          telegramBotToken: validated.telegramBotToken || null,
-          telegramChatId: validated.telegramChatId || null,
-          lowStockThresholdDefault: validated.lowStockThresholdDefault,
-          dailyReportTime: validated.dailyReportTime,
-        },
-      });
-    } else {
-      settings = await db.settings.create({
-        data: {
-          storeName: validated.storeName,
-          telegramBotToken: validated.telegramBotToken || null,
-          telegramChatId: validated.telegramChatId || null,
-          lowStockThresholdDefault: validated.lowStockThresholdDefault,
-          dailyReportTime: validated.dailyReportTime,
-        },
-      });
-    }
+    const settings = existing
+      ? await db.settings.update({
+          where: { id: existing.id },
+          data,
+        })
+      : await db.settings.create({
+          data,
+        });
 
     return NextResponse.json(settings);
   } catch (error) {

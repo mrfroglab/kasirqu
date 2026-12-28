@@ -1,21 +1,54 @@
 // prisma/seed.ts
 
+import fs from "node:fs";
+import path from "node:path";
 import { PrismaClient } from "@prisma/client";
-import { PrismaPg } from "@prisma/adapter-pg";
-import { Pool } from "pg";
+import { PrismaLibSql } from "@prisma/adapter-libsql";
 import bcrypt from "bcryptjs";
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-});
+function loadEnvFile(filePath: string) {
+  if (!fs.existsSync(filePath)) return;
+  const content = fs.readFileSync(filePath, "utf8");
+  for (const rawLine of content.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    const eqIdx = line.indexOf("=");
+    if (eqIdx === -1) continue;
+    const key = line.slice(0, eqIdx).trim();
+    let value = line.slice(eqIdx + 1).trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+    if (process.env[key] === undefined) {
+      process.env[key] = value;
+    }
+  }
+}
 
-const adapter = new PrismaPg(pool);
+loadEnvFile(path.resolve(process.cwd(), ".env.local"));
+loadEnvFile(path.resolve(process.cwd(), ".env"));
+
+const rawDatabaseUrl = process.env.DATABASE_URL || "file:./data/kasirqu-local.db";
+let databaseUrl = rawDatabaseUrl;
+if (rawDatabaseUrl.startsWith("file:")) {
+  const filePath = rawDatabaseUrl.replace(/^file:/, "");
+  const resolvedPath = path.resolve(process.cwd(), filePath);
+  fs.mkdirSync(path.dirname(resolvedPath), { recursive: true });
+  databaseUrl = `file:${resolvedPath}`;
+}
+
+const adapter = new PrismaLibSql({
+  url: databaseUrl,
+});
 const prisma = new PrismaClient({ adapter });
 
 async function main() {
   // Create default user
   const passwordHash = await bcrypt.hash("admin123", 10);
-  
+
   await prisma.user.upsert({
     where: { username: "admin" },
     update: {},
@@ -40,21 +73,22 @@ async function main() {
         storeName: "Sidomoro",
         lowStockThresholdDefault: 5,
         dailyReportTime: "21:00",
+        receiptFooter: "Terima kasih telah berbelanja",
+        printerMode: "browser",
+        printerPort: 9100,
+        printerPaperWidth: 58,
+        autoPrintReceipt: false,
+        autoCutPaper: true,
+        openCashDrawer: false,
       },
     });
   }
   console.log("Settings created/updated with store name: Sidomoro");
 
   // Create default categories
-  const categories = [
-    "Sembako",
-    "Minuman",
-    "Snack",
-    "Rokok",
-    "Lainnya",
-  ];
+  const categories = ["Sembako", "Minuman", "Snack", "Rokok", "Lainnya"];
 
-  const dbCategories: Record<string, any> = {};
+  const dbCategories: Record<string, { id: string; name: string }> = {};
 
   for (const name of categories) {
     const createdCat = await prisma.category.upsert({
@@ -67,10 +101,11 @@ async function main() {
 
   console.log("Default categories created");
 
-  // Create mock products (with/without image URLs)
+  // Create mock products with sample EAN-13 barcodes
   const mockProducts = [
     {
       name: "Beras Sentra Ramos 5kg",
+      barcode: "8999999000011",
       categoryName: "Sembako",
       unit: "pcs",
       buyPrice: 65000,
@@ -81,6 +116,7 @@ async function main() {
     },
     {
       name: "Minyak Goreng Bimoli 2L",
+      barcode: "8999999000028",
       categoryName: "Sembako",
       unit: "pcs",
       buyPrice: 32000,
@@ -91,16 +127,18 @@ async function main() {
     },
     {
       name: "Gula Pasir Gulaku 1kg",
+      barcode: "8999999000035",
       categoryName: "Sembako",
       unit: "pcs",
       buyPrice: 14500,
       sellPrice: 16000,
       stock: 30,
       minStock: 6,
-      imageUrl: null, // Tanpa gambar
+      imageUrl: null,
     },
     {
       name: "Coca Cola 390ml",
+      barcode: "8999999000042",
       categoryName: "Minuman",
       unit: "pcs",
       buyPrice: 4200,
@@ -111,16 +149,18 @@ async function main() {
     },
     {
       name: "Teh Botol Sosro 450ml",
+      barcode: "8999999000059",
       categoryName: "Minuman",
       unit: "pcs",
       buyPrice: 3100,
       sellPrice: 4000,
       stock: 12,
       minStock: 8,
-      imageUrl: null, // Tanpa gambar
+      imageUrl: null,
     },
     {
       name: "Chitato Sapi Panggang 68g",
+      barcode: "8999999000066",
       categoryName: "Snack",
       unit: "pcs",
       buyPrice: 9500,
@@ -131,21 +171,23 @@ async function main() {
     },
     {
       name: "Indomie Goreng Spesial",
+      barcode: "8999999000073",
       categoryName: "Snack",
       unit: "pcs",
       buyPrice: 2800,
       sellPrice: 3500,
       stock: 120,
       minStock: 20,
-      imageUrl: null, // Tanpa gambar
+      imageUrl: null,
     },
     {
       name: "Susu UHT Ultra Milk 1L",
+      barcode: "8999999000080",
       categoryName: "Minuman",
       unit: "pcs",
       buyPrice: 16500,
       sellPrice: 19000,
-      stock: 3, // stok menipis
+      stock: 3,
       minStock: 5,
       imageUrl: "https://images.unsplash.com/photo-1563636619-e9143da7973b?w=400&auto=format&fit=crop&q=80",
     },
@@ -156,13 +198,17 @@ async function main() {
     if (!category) continue;
 
     const existingProduct = await prisma.product.findFirst({
-      where: { name: prod.name },
+      where: {
+        OR: [{ barcode: prod.barcode }, { name: prod.name }],
+      },
     });
 
     if (existingProduct) {
       await prisma.product.update({
         where: { id: existingProduct.id },
         data: {
+          name: prod.name,
+          barcode: prod.barcode,
           categoryId: category.id,
           unit: prod.unit,
           buyPrice: prod.buyPrice,
@@ -176,6 +222,7 @@ async function main() {
       await prisma.product.create({
         data: {
           name: prod.name,
+          barcode: prod.barcode,
           categoryId: category.id,
           unit: prod.unit,
           buyPrice: prod.buyPrice,
@@ -198,5 +245,4 @@ main()
   })
   .finally(async () => {
     await prisma.$disconnect();
-    await pool.end();
   });

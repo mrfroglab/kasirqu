@@ -43,6 +43,9 @@ export async function PATCH(
       where: { id },
       data: {
         name: validated.name,
+        ...(validated.barcode !== undefined
+          ? { barcode: validated.barcode?.trim() || null }
+          : {}),
         categoryId: validated.categoryId,
         unit: validated.unit,
         buyPrice: validated.buyPrice,
@@ -58,6 +61,17 @@ export async function PATCH(
   } catch (error) {
     if (error instanceof Error && error.name === "ZodError") {
       return NextResponse.json({ error: "Validation error", details: error }, { status: 400 });
+    }
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      (error as { code?: string }).code === "P2002"
+    ) {
+      return NextResponse.json(
+        { error: "Barcode sudah digunakan oleh produk lain" },
+        { status: 409 }
+      );
     }
     if (error instanceof Error && error.message.includes("Record to update not found")) {
       return NextResponse.json({ error: "Product not found" }, { status: 404 });

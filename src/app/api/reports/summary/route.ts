@@ -39,7 +39,7 @@ export async function GET(request: Request) {
   const range = searchParams.get("range") || "daily";
   const dateRange = getDateRange(range);
 
-  const [transactions, lowStockProducts, todayTransactions, topProductsRaw] = await Promise.all([
+  const [transactions, allProducts, todayTransactions, topProductsRaw] = await Promise.all([
     db.transaction.findMany({
       where: {
         status: "COMPLETED",
@@ -56,9 +56,6 @@ export async function GET(request: Request) {
       },
     }),
     db.product.findMany({
-      where: {
-        stock: { lt: db.product.fields.minStock },
-      },
       select: {
         id: true,
         name: true,
@@ -88,6 +85,10 @@ export async function GET(request: Request) {
       },
     }),
   ]);
+
+  const lowStockProducts = allProducts.filter(
+    (p) => Number(p.stock) < Number(p.minStock)
+  );
 
   const revenue = transactions.reduce((sum, t) => sum + Number(t.total), 0);
 

@@ -8,6 +8,12 @@ export const categorySchema = z.object({
 
 export const productSchema = z.object({
   name: z.string().min(1, "Nama produk wajib diisi"),
+  barcode: z
+    .string()
+    .trim()
+    .optional()
+    .nullable()
+    .transform((v) => (v && v.length > 0 ? v : null)),
   categoryId: z.string().min(1, "Kategori wajib dipilih"),
   unit: z.string().min(1, "Satuan wajib diisi"), // sale unit
   baseUnit: z.string().optional().nullable(),
@@ -57,8 +63,24 @@ export const voidTransactionSchema = z.object({
 
 export const settingsSchema = z.object({
   storeName: z.string().min(1, "Nama toko wajib diisi"),
-  telegramBotToken: z.string().optional(),
-  telegramChatId: z.string().optional(),
+  storeAddress: z.string().trim().optional().nullable(),
+  storePhone: z.string().trim().optional().nullable(),
+  receiptFooter: z.string().trim().optional().default("Terima kasih telah berbelanja"),
+  printerMode: z.enum(["browser", "cups", "network"]).optional().default("browser"),
+  printerName: z.string().trim().optional().nullable(),
+  printerIp: z.string().trim().optional().nullable(),
+  printerPort: z.coerce.number().int().min(1).max(65535).optional().default(9100),
+  printerPaperWidth: z.coerce
+    .number()
+    .int()
+    .refine((v) => v === 58 || v === 80, "Lebar kertas harus 58 atau 80 mm")
+    .optional()
+    .default(58),
+  autoPrintReceipt: z.boolean().optional().default(false),
+  autoCutPaper: z.boolean().optional().default(true),
+  openCashDrawer: z.boolean().optional().default(false),
+  telegramBotToken: z.string().optional().nullable(),
+  telegramChatId: z.string().optional().nullable(),
   dailyReportTime: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, "Format jam HH:MM"),
   lowStockThresholdDefault: z.coerce.number().min(0).default(5),
 });
